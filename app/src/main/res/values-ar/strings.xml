@@ -88,4 +88,17 @@
     <string name="bin_emptied">تم إفراغ السلة، اتحذف %1$d عنصر</string>
     <string name="moved_to_bin">اتنقل لسلة المحذوفات</string>
     <string name="bin_failed">مقدرتش أنقل بعض الملفات للسلة</string>
+    <string name="apps_title">التطبيقات</string>
+    <string name="apps_summary">%1$d تطبيق · %2$s</string>
+    <string name="apps_note">الرقم اللي في تبويب التخزين بيشمل ملفات النظام اللي مش ظاهرة في القائمة دي.</string>
+    <string name="app_size_both">%1$s تطبيق · %2$s بيانات</string>
+    <string name="usage_access_title">شوف حجم كل تطبيق بالظبط</string>
+    <string name="usage_access_body">أندرويد مش بيدي حجم بيانات التطبيقات غير لما تدّي إذن "الوصول للاستخدام". دوس تحت، دوّر على Aelalmy Files في القائمة وفعّل الإذن. من غير الإذن هتشوف حجم ملف التطبيق بس.</string>
+    <string name="usage_access_button">افتح إعدادات الإذن</string>
+    <string name="category_summary">%1$d ملف · %2$s</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_last_month">آخر ٣٠ يوم</string>
+    <string name="filter_over_5mb">أكبر من ٥ MB</string>
+    <string name="filter_over_50mb">أكبر من ٥٠ MB</string>
+    <string name="scanning">بجمع الملفات…</string>
 </resources>

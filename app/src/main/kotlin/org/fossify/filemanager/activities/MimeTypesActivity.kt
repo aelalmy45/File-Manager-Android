@@ -2,10 +2,15 @@ package org.fossify.filemanager.activities
 
 import android.app.SearchManager
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Menu
 import android.view.MenuItem
+import android.view.ViewGroup
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.MenuItemCompat
 import androidx.recyclerview.widget.GridLayoutManager
@@ -43,6 +48,10 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
     private var storedItems = ArrayList<ListItem>()
     private var currentViewType = VIEW_TYPE_LIST
     private var currentVolume = PRIMARY_VOLUME_NAME
+    private var filterSince = 0L
+    private var filterMinSize = 0L
+    private var selectedFilter = 0
+    private lateinit var filterChips: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +81,10 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
             }
         )
 
+        setupFilters()
+
         ensureBackgroundThread {
+            MediaIndex.refresh(this, !MediaIndex.hasData(this))
             reFetchItems()
         }
 
@@ -275,85 +287,8 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
     }
 
     private fun getProperFileDirItems(callback: (ArrayList<FileDirItem>) -> Unit) {
-        val fileDirItems = ArrayList<FileDirItem>()
-        val showHidden = config.shouldShowHidden()
-        val uri = MediaStore.Files.getContentUri(currentVolume)
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns.MIME_TYPE,
-            MediaStore.Files.FileColumns.DATA,
-            MediaStore.Files.FileColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.DATE_MODIFIED
-        )
-
-        try {
-            queryCursor(uri, projection) { cursor ->
-                try {
-                    val fullMimetype = cursor.getStringValue(MediaStore.Files.FileColumns.MIME_TYPE)?.lowercase(Locale.getDefault()) ?: return@queryCursor
-                    val name = cursor.getStringValue(MediaStore.Files.FileColumns.DISPLAY_NAME)
-                    val path = cursor.getStringValue(MediaStore.Files.FileColumns.DATA)
-                    
-                    val isHiddenFile = name.startsWith(".")
-                    if (!showHidden && (isHiddenFile || path.isPathInHiddenFolder())) {
-                        return@queryCursor
-                    }
-
-                    val size = cursor.getLongValue(MediaStore.Files.FileColumns.SIZE)
-                    if (size == 0L) {
-                        return@queryCursor
-                    }
-
-                    val lastModified = cursor.getLongValue(MediaStore.Files.FileColumns.DATE_MODIFIED) * 1000
-
-                    val mimetype = fullMimetype.substringBefore("/")
-                    when (currentMimeType) {
-                        IMAGES -> {
-                            if (mimetype == "image") {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-
-                        VIDEOS -> {
-                            if (mimetype == "video") {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-
-                        AUDIO -> {
-                            if (mimetype == "audio" || extraAudioMimeTypes.contains(fullMimetype)) {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-
-                        DOCUMENTS -> {
-                            if (mimetype == "text" || extraDocumentMimeTypes.contains(fullMimetype)) {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-
-                        ARCHIVES -> {
-                            if (archiveMimeTypes.contains(fullMimetype)) {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-
-                        OTHERS -> {
-                            if (mimetype != "image" && mimetype != "video" && mimetype != "audio" && mimetype != "text" &&
-                                !extraAudioMimeTypes.contains(fullMimetype) && !extraDocumentMimeTypes.contains(fullMimetype) &&
-                                !archiveMimeTypes.contains(fullMimetype)
-                            ) {
-                                fileDirItems.add(FileDirItem(path, name, false, 0, size, lastModified))
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                }
-            }
-        } catch (e: Exception) {
-            showErrorToast(e)
-        }
-
-        callback(fileDirItems)
+        val items = MediaIndex.getItems(this, currentMimeType, filterSince, filterMinSize, config.shouldShowHidden())
+        callback(items)
     }
 
     private fun addItems(items: ArrayList<ListItem>) {
@@ -377,6 +312,8 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
         }
 
         binding.mimetypesPlaceholder.beVisibleIf(items.isEmpty())
+        val totalSize = items.sumOf { it.size }
+        binding.mimetypesToolbar.subtitle = getString(R.string.category_summary, items.size, UiKit.humanSize(totalSize))
     }
 
     private fun getRecyclerAdapter() = binding.mimetypesList.adapter as? ItemsAdapter
@@ -487,6 +424,66 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
         config.temporarilyShowHidden = show
         ensureBackgroundThread {
             reFetchItems()
+        }
+    }
+
+    private data class CategoryFilter(val labelRes: Int, val since: Long, val minSize: Long)
+
+    private fun filters(): ArrayList<CategoryFilter> {
+        val monthAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        return arrayListOf(
+            CategoryFilter(R.string.filter_all, 0L, 0L),
+            CategoryFilter(R.string.filter_last_month, monthAgo, 0L),
+            CategoryFilter(R.string.filter_over_5mb, 0L, 5L * 1024 * 1024),
+            CategoryFilter(R.string.filter_over_50mb, 0L, 50L * 1024 * 1024)
+        )
+    }
+
+    private fun setupFilters() {
+        val scroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(UiKit.BG_BOTTOM)
+        }
+
+        filterChips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val horizontal = UiKit.dp(this@MimeTypesActivity, 12)
+            setPadding(horizontal, UiKit.dp(this@MimeTypesActivity, 4), horizontal, UiKit.dp(this@MimeTypesActivity, 10))
+        }
+
+        scroll.addView(filterChips, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        binding.mimetypesAppbar.addView(scroll)
+        renderFilterChips()
+    }
+
+    private fun renderFilterChips() {
+        filterChips.removeAllViews()
+        filters().forEachIndexed { index, filter ->
+            val selected = index == selectedFilter
+            val chip = TextView(this).apply {
+                text = getString(filter.labelRes)
+                textSize = 12.5f
+                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFFC3C8DE.toInt())
+                val horizontal = UiKit.dp(this@MimeTypesActivity, 14)
+                val vertical = UiKit.dp(this@MimeTypesActivity, 7)
+                setPadding(horizontal, vertical, horizontal, vertical)
+                background = GradientDrawable().apply {
+                    cornerRadius = UiKit.dp(this@MimeTypesActivity, 16).toFloat()
+                    setColor(if (selected) 0xFF6C5CE7.toInt() else 0xFF1A1F35.toInt())
+                    setStroke(UiKit.dp(this@MimeTypesActivity, 1), if (selected) 0xFF6C5CE7.toInt() else 0xFF262C46.toInt())
+                }
+                setOnClickListener {
+                    selectedFilter = index
+                    filterSince = filter.since
+                    filterMinSize = filter.minSize
+                    renderFilterChips()
+                    ensureBackgroundThread { reFetchItems() }
+                }
+            }
+
+            filterChips.addView(chip, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = UiKit.dp(this@MimeTypesActivity, 8) })
         }
     }
 }

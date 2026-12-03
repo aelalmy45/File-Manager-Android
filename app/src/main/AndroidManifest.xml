@@ -91,6 +91,9 @@
             android:configChanges="orientation"
             android:exported="false"
             android:parentActivityName=".activities.MainActivity" />
+        <activity
+            android:name=".activities.AppsActivity"
+            android:exported="false" />
 
         <activity
             android:name=".activities.ReadTextActivity"

@@ -104,4 +104,17 @@
     <string name="bin_emptied">Bin emptied, %1$d items deleted</string>
     <string name="moved_to_bin">Moved to the recycle bin</string>
     <string name="bin_failed">Could not move some files to the bin</string>
+    <string name="apps_title">Apps</string>
+    <string name="apps_summary">%1$d apps · %2$s</string>
+    <string name="apps_note">The number on the Storage tab also counts system files that are not listed here.</string>
+    <string name="app_size_both">%1$s app · %2$s data</string>
+    <string name="usage_access_title">See each app's real size</string>
+    <string name="usage_access_body">Android only gives app data sizes to apps with the "usage access" permission. Tap below, find Aelalmy Files in the list and turn the permission on. Without it you only see the app file size.</string>
+    <string name="usage_access_button">Open the permission settings</string>
+    <string name="category_summary">%1$d files · %2$s</string>
+    <string name="filter_all">All</string>
+    <string name="filter_last_month">Last 30 days</string>
+    <string name="filter_over_5mb">Over 5 MB</string>
+    <string name="filter_over_50mb">Over 50 MB</string>
+    <string name="scanning">Collecting files…</string>
 </resources>

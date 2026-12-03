@@ -40,6 +40,7 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.filemanager.R
+import org.fossify.filemanager.activities.AppsActivity
 import org.fossify.filemanager.activities.MimeTypesActivity
 import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.adapters.ItemsAdapter
@@ -139,6 +140,7 @@ class StorageFragment(
                 documentsHolder.setOnClickListener { launchMimetypeActivity(DOCUMENTS, volumeName) }
                 archivesHolder.setOnClickListener { launchMimetypeActivity(ARCHIVES, volumeName) }
                 othersHolder.setOnClickListener { launchMimetypeActivity(OTHERS, volumeName) }
+                appsHolder.setOnClickListener { context.startActivity(Intent(context, AppsActivity::class.java)) }
             }
             volumeBinding.root.apply {
                 val d = context.resources.displayMetrics.density
