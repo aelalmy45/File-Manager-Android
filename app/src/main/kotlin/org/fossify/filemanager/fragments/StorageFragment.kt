@@ -236,27 +236,27 @@ class StorageFragment(
 
             post {
                 volumes[volumeName]!!.apply {
-                    imagesSize.text = fileSizeImages.formatSize()
+                    imagesSize.text = formatStorageSize(fileSizeImages)
                     imagesProgressbar.progress = (fileSizeImages / SIZE_DIVIDER).toInt()
 
-                    videosSize.text = fileSizeVideos.formatSize()
+                    videosSize.text = formatStorageSize(fileSizeVideos)
                     videosProgressbar.progress = (fileSizeVideos / SIZE_DIVIDER).toInt()
 
-                    audioSize.text = fileSizeAudios.formatSize()
+                    audioSize.text = formatStorageSize(fileSizeAudios)
                     audioProgressbar.progress = (fileSizeAudios / SIZE_DIVIDER).toInt()
 
-                    documentsSize.text = fileSizeDocuments.formatSize()
+                    documentsSize.text = formatStorageSize(fileSizeDocuments)
                     documentsProgressbar.progress = (fileSizeDocuments / SIZE_DIVIDER).toInt()
 
-                    archivesSize.text = fileSizeArchives.formatSize()
+                    archivesSize.text = formatStorageSize(fileSizeArchives)
                     archivesProgressbar.progress = (fileSizeArchives / SIZE_DIVIDER).toInt()
 
                     val used = usedBytes[volumeName] ?: 0L
                     val known = fileSizeImages + fileSizeVideos + fileSizeAudios + fileSizeDocuments + fileSizeArchives + fileSizeOthers
                     val appsAndSystem = (used - known).coerceAtLeast(0L)
-                    appsSize.text = appsAndSystem.formatSize()
+                    appsSize.text = formatStorageSize(appsAndSystem)
                     appsProgressbar.progress = (appsAndSystem / SIZE_DIVIDER).toInt()
-                    othersSize.text = fileSizeOthers.formatSize()
+                    othersSize.text = formatStorageSize(fileSizeOthers)
                     othersProgressbar.progress = (fileSizeOthers / SIZE_DIVIDER).toInt()
                 }
             }
@@ -374,6 +374,25 @@ class StorageFragment(
     }
 
     @SuppressLint("NewApi")
+    /** Android Settings shows binary units (1024), unlike the decimal sizes used for individual files. */
+    private fun formatStorageSize(bytes: Long): String {
+        if (bytes <= 0) return "0 B"
+        val units = arrayOf("B", "KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var index = 0
+        while (value >= 1024 && index < units.size - 1) {
+            value /= 1024
+            index++
+        }
+        val decimals = when {
+            index <= 1 -> 0
+            value >= 100 -> 0
+            value >= 10 -> 1
+            else -> 2
+        }
+        return String.format(Locale.US, "%.${decimals}f %s", value, units[index])
+    }
+
     private fun getVolumeStorageStats(context: Context) {
         val externalDirs = context.getExternalFilesDirs(null)
         val storageManager = context.getSystemService(AppCompatActivity.STORAGE_SERVICE) as StorageManager
@@ -393,8 +412,17 @@ class StorageFragment(
                 val uuid = StorageManager.UUID_DEFAULT
                 // Match Android Settings: the usable partition and the free space without reclaimable cache.
                 // Same calls Android Settings uses, so the numbers line up with it
-                totalStorageSpace = storageStatsManager.getTotalBytes(uuid)
-                freeStorageSpace = storageStatsManager.getFreeBytes(uuid)
+                val dataStat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
+                totalStorageSpace = try {
+                    storageStatsManager.getTotalBytes(uuid)
+                } catch (e: Exception) {
+                    dataStat.totalBytes
+                }
+                freeStorageSpace = try {
+                    storageStatsManager.getFreeBytes(uuid)
+                } catch (e: Exception) {
+                    dataStat.availableBytes
+                }
                 partitionTotal = totalStorageSpace
                 marketingTotal = 0L
             } else {
@@ -423,11 +451,11 @@ class StorageFragment(
 
                     usedBytes[volumeName] = totalStorageSpace - freeStorageSpace
                     mainStorageUsageProgressbar.beVisible()
-                    freeSpaceValue.text = freeStorageSpace.formatSize()
+                    freeSpaceValue.text = formatStorageSize(freeStorageSpace)
                     val totalText = if (marketingTotal > 0) {
-                        marketingTotal.formatSize() + " (" + totalStorageSpace.formatSize() + ")"
+                        formatStorageSize(marketingTotal) + " (" + formatStorageSize(totalStorageSpace) + ")"
                     } else {
-                        totalStorageSpace.formatSize()
+                        formatStorageSize(totalStorageSpace)
                     }
                     totalSpace.text = String.format(context.getString(R.string.total_storage), totalText)
                     freeSpaceLabel.beVisible()
