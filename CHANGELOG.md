@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.1 - recycle bin
+
+Frozen from test-9. versionCode 22.
+
+- Deleting a file or folder now moves it into a recycle bin instead of erasing it. The bin lives at `.recycle_bin` on the same storage, so a delete is an instant move, not a copy, and it stays out of the gallery.
+- New "سلة المحذوفات" entry in the overflow menu opens the bin.
+- Each deleted item shows its name, size, the folder it came from and the deletion date, with Restore, Delete forever, and Empty bin.
+- Restoring puts the file back in its original folder and rescans it so it shows in the gallery again; if something with the same name is there, the restored copy gets a "(restored)" suffix instead of overwriting.
+- Files on USB OTG, or behind SAF storage, cannot be moved into the bin; those are still deleted permanently, with a warning.
+
 ## v1.0 - first stable version
 
 Frozen from test-8. Package `com.aelalmy45.filemanager`, versionCode 21.
