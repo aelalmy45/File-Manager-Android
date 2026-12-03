@@ -99,4 +99,5 @@
     <string name="filter_last_month">آخر ٣٠ يوم</string>
     <string name="filter_over_5mb">أكبر من ٥ MB</string>
     <string name="filter_over_50mb">أكبر من ٥٠ MB</string>
+    <string name="scanning">جاري الفحص…</string>
 </resources>
