@@ -26,11 +26,13 @@ class StorageAnalyzerActivity : SimpleActivity() {
         super.onCreate(savedInstanceState)
         val root = Environment.getExternalStorageDirectory()
         val scroll = ScrollView(this)
+        scroll.fitsSystemWindows = true
+        scroll.clipToPadding = false
         scroll.background = UiKit.background()
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = UiKit.dp(this@StorageAnalyzerActivity, 16)
-            setPadding(p, p * 2, p, p)
+            setPadding(p, p * 2, p, p * 4)
         }
         scroll.addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         setContentView(scroll)

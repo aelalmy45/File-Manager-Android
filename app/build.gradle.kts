@@ -76,6 +76,9 @@ android {
             )
             if (keystorePropertiesFile.exists() || hasSigningVars()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else {
+                // Personal builds: sign with the debug key so the optimized APK installs.
+                signingConfig = signingConfigs.getByName("debug")
             }
         }
     }

@@ -28,7 +28,7 @@ class DuplicatesActivity : SimpleActivity() {
     private var cancelled = false
 
     companion object {
-        private const val MIN_SIZE = 50L * 1024
+        private const val MIN_SIZE = 100L * 1024
         private const val TRASH_DIR = ".AelalmyTrash"
     }
 
@@ -36,11 +36,13 @@ class DuplicatesActivity : SimpleActivity() {
         super.onCreate(savedInstanceState)
         val frame = android.widget.FrameLayout(this)
         frame.background = UiKit.background()
+        frame.fitsSystemWindows = true
         scroll = ScrollView(this)
+        scroll.clipToPadding = false
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val p = UiKit.dp(this@DuplicatesActivity, 16)
-            setPadding(p, p * 2, p, p * 6)
+            setPadding(p, p * 2, p, p * 10)
         }
         scroll.addView(content, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         frame.addView(scroll)
@@ -61,7 +63,7 @@ class DuplicatesActivity : SimpleActivity() {
                 val dir = stack.removeLast()
                 val list = dir.listFiles() ?: continue
                 for (f in list) {
-                    if (f.name == TRASH_DIR) continue
+                    if (f.name == TRASH_DIR || f.name.startsWith(".")) continue
                     if (f.isDirectory) {
                         if (!java.nio.file.Files.isSymbolicLink(f.toPath()) && !isSkipped(f)) stack.add(f)
                     } else {
@@ -86,10 +88,15 @@ class DuplicatesActivity : SimpleActivity() {
         }.start()
     }
 
-    // Android/data and Android/obb belong to other apps and are not safe to touch.
+    // Only user files: skip hidden folders, caches, app-owned data, stickers and system themes.
+    private val skippedNames = setOf(
+        "android", "cache", "caches", "thumbnails", "thumbs", "themestore", "temp", "tmp",
+        "lost.dir", "stickers", "whatsapp stickers", "backups", "databases", "log", "logs"
+    )
+
     private fun isSkipped(dir: File): Boolean {
-        val p = dir.absolutePath
-        return p.endsWith("/Android/data") || p.endsWith("/Android/obb")
+        val n = dir.name.lowercase()
+        return n.startsWith(".") || n in skippedNames
     }
 
     private fun hash(f: File): String? {

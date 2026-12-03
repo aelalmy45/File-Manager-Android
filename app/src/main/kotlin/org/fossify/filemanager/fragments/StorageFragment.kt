@@ -236,6 +236,37 @@ class StorageFragment(
         }
     }
 
+    private fun scanFilesBySize(root: java.io.File, sizes: LongArray) {
+        val img = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif")
+        val vid = setOf("mp4", "mkv", "3gp", "avi", "mov", "webm", "m4v")
+        val aud = setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "amr")
+        val doc = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "epub", "csv", "rtf", "odt", "md")
+        val arc = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
+        val stack = ArrayDeque<java.io.File>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val dir = stack.removeLast()
+            val list = dir.listFiles() ?: continue
+            for (f in list) {
+                if (f.isDirectory) {
+                    if (!java.nio.file.Files.isSymbolicLink(f.toPath())) stack.add(f)
+                    continue
+                }
+                val len = f.length()
+                val ext = f.extension.lowercase(Locale.getDefault())
+                val i = when {
+                    ext in img -> 0
+                    ext in vid -> 1
+                    ext in aud -> 2
+                    ext in doc -> 3
+                    ext in arc -> 4
+                    else -> 5
+                }
+                sizes[i] += len
+            }
+        }
+    }
+
     private fun getSizesByMimeType(volumeName: String): HashMap<String, Long> {
         val uri = MediaStore.Files.getContentUri(volumeName)
         val projection = arrayOf(
@@ -284,6 +315,14 @@ class StorageFragment(
                 }
             }
         } catch (e: Exception) {
+        }
+
+        if (imagesSize + videosSize + audioSize + documentsSize + archivesSize + othersSize == 0L) {
+            // MediaStore returned nothing (seen on some phones): measure the files directly.
+            val sizes = LongArray(6)
+            scanFilesBySize(android.os.Environment.getExternalStorageDirectory(), sizes)
+            imagesSize = sizes[0]; videosSize = sizes[1]; audioSize = sizes[2]
+            documentsSize = sizes[3]; archivesSize = sizes[4]; othersSize = sizes[5]
         }
 
         val mimeTypeSizes = HashMap<String, Long>().apply {
