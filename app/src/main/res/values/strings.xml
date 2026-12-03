@@ -80,4 +80,14 @@
     <string name="trash_confirm">Move %1$d files to the %2$s folder? You can restore them from there.</string>
     <string name="moved_n">Moved %1$d files</string>
     <string name="apps_and_system">Apps and system</string>
+    <string name="sheet_copy">Copy</string>
+    <string name="sheet_move">Move</string>
+    <string name="sheet_share">Share</string>
+    <string name="sheet_rename">Rename</string>
+    <string name="sheet_delete">Delete</string>
+    <string name="sheet_more">More options</string>
+    <string name="termux_sheet_subtitle">cd + shell</string>
+    <string name="neovim_sheet_subtitle">nvim .</string>
+    <string name="termux_home">Termux home folder</string>
+    <string name="termux_home_limit">Termux keeps its home folder inside its own private data, and Android does not let any other app read that without root. What the app can show is everything Termux sees in shared storage (~/storage/shared), the same as /storage/emulated/0. Open it?</string>
 </resources>

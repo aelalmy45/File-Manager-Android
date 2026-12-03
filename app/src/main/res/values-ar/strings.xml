@@ -64,4 +64,14 @@
     <string name="trash_confirm">تنقل %1$d ملف لمجلد %2$s؟ تقدر ترجعهم منه.</string>
     <string name="moved_n">تم نقل %1$d ملف</string>
     <string name="apps_and_system">التطبيقات والنظام</string>
+    <string name="sheet_copy">نسخ</string>
+    <string name="sheet_move">نقل</string>
+    <string name="sheet_share">مشاركة</string>
+    <string name="sheet_rename">إعادة تسمية</string>
+    <string name="sheet_delete">حذف</string>
+    <string name="sheet_more">المزيد من الخيارات</string>
+    <string name="termux_sheet_subtitle">cd + shell</string>
+    <string name="neovim_sheet_subtitle">nvim .</string>
+    <string name="termux_home">مجلد Termux</string>
+    <string name="termux_home_limit">Termux بيحط ملفاته في مجلد خاص بيه، وأندرويد بيمنع أي تطبيق تاني يقراه من غير روت. اللي التطبيق يقدر يوصله هو كل اللي Termux شايفه في التخزين المشترك (~/storage/shared)، وده نفسه مجلد /storage/emulated/0. أفتحه؟</string>
 </resources>

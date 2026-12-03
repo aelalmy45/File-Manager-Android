@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.viewpager.widget.ViewPager
 import com.stericson.RootTools.RootTools
 import me.grantland.widget.AutofitHelper
+import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.extensions.appLaunched
 import org.fossify.commons.extensions.appLockManager
@@ -253,6 +254,7 @@ class MainActivity : SimpleActivity() {
                     R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
                     R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
                     R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
+                    R.id.termux_home -> openTermuxHome()
                     R.id.settings -> launchSettings()
                     R.id.about -> launchAbout()
                     else -> return@setOnMenuItemClickListener false
@@ -277,6 +279,26 @@ class MainActivity : SimpleActivity() {
             }
         } else {
             openPath(path, true)
+        }
+    }
+
+
+    /** Termux keeps its home in its own private data, so without root only the shared part is reachable. */
+    private fun openTermuxHome() {
+        val termuxHome = "/data/data/com.termux/files/home"
+        if (File(termuxHome).canRead()) {
+            openPath(termuxHome, true)
+            return
+        }
+
+        ConfirmationDialog(
+            activity = this,
+            message = getString(R.string.termux_home_limit),
+            positive = R.string.ok,
+            negative = R.string.cancel,
+            dialogTitle = getString(R.string.termux_home)
+        ) {
+            openPath(internalStoragePath, true)
         }
     }
 

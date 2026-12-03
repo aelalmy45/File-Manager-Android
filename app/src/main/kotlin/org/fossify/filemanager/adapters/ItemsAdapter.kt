@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.graphics.drawable.LayerDrawable
 import android.net.Uri
+import android.util.LruCache
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.Menu
@@ -114,9 +115,12 @@ import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
 import org.fossify.filemanager.helpers.RootHelpers
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
+import org.fossify.filemanager.views.FileActionsSheet
 import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.LinkedList
 import java.util.Locale
 
@@ -142,6 +146,16 @@ class ItemsAdapter(
     private var smallerFontSize = 0f
     private var dateFormat = ""
     private var timeFormat = ""
+    private lateinit var itemDateFormat: SimpleDateFormat
+    private val itemBackground by lazy { modernCardBackground() }
+    private val thumbnailOptions by lazy {
+        RequestOptions()
+            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+            .format(DecodeFormat.PREFER_RGB_565)
+            .transform(CenterCrop(), RoundedCorners(10))
+    }
+    private val thumbnailTransition by lazy { DrawableTransitionOptions.withCrossFade() }
+    private val apkIcons = LruCache<String, Drawable>(40)
 
     private val config = activity.config
     private val viewType = if (canHaveIndividualViewType) {
@@ -167,6 +181,7 @@ class ItemsAdapter(
         updateFontSizes()
         dateFormat = config.dateFormat
         timeFormat = activity.getTimeFormat()
+        itemDateFormat = SimpleDateFormat("$dateFormat, $timeFormat", Locale.getDefault())
     }
 
     override fun getActionMenuId() = R.menu.cab
@@ -259,7 +274,7 @@ class ItemsAdapter(
 
     override fun onBindViewHolder(holder: MyRecyclerViewAdapter.ViewHolder, position: Int) {
         val fileDirItem = listItems[position]
-        holder.bindView(
+        val itemView = holder.bindView(
             any = fileDirItem,
             allowSingleClick = true,
             allowLongClick = !fileDirItem.isSectionTitle
@@ -270,7 +285,61 @@ class ItemsAdapter(
                 listItem = fileDirItem
             )
         }
+        if (!fileDirItem.isSectionTitle) {
+            itemView.setOnLongClickListener(itemLongClickListener)
+        }
         bindViewHolder(holder)
+    }
+
+    private val itemLongClickListener = View.OnLongClickListener { view ->
+        val holder = view.tag as? MyRecyclerViewAdapter.ViewHolder
+        val adapterPosition = holder?.bindingAdapterPosition ?: androidx.recyclerview.widget.RecyclerView.NO_POSITION
+        val position = adapterPosition - positionOffset
+        if (adapterPosition != androidx.recyclerview.widget.RecyclerView.NO_POSITION && position in listItems.indices) {
+            onItemLongPressed(position)
+        }
+        true
+    }
+
+    /** Long press opens the actions sheet instead of the top action bar. */
+    private fun onItemLongPressed(position: Int) {
+        val item = listItems[position]
+
+        if (actModeCallback.isSelectable) {
+            toggleItemSelection(true, position, true)
+            itemLongClicked(position)
+            return
+        }
+
+        toggleItemSelection(true, position, false)
+        FileActionsSheet(
+            activity = activity,
+            itemName = item.name,
+            onAction = { action -> runSheetAction(action, position) },
+            onDismissWithoutAction = { finishActMode() }
+        ).show()
+    }
+
+    private fun runSheetAction(action: FileActionsSheet.Action, position: Int) {
+        when (action) {
+            FileActionsSheet.Action.COPY -> copyMoveTo(true)
+            FileActionsSheet.Action.MOVE -> tryMoveFiles()
+            FileActionsSheet.Action.SHARE -> {
+                shareFiles()
+                finishActMode()
+            }
+
+            FileActionsSheet.Action.TERMUX -> openInTermux(false)
+            FileActionsSheet.Action.NEOVIM -> openInTermux(true)
+            FileActionsSheet.Action.RENAME -> displayRenameDialog()
+            FileActionsSheet.Action.DELETE -> if (config.skipDeleteConfirmation) deleteFiles() else askConfirmDelete()
+            FileActionsSheet.Action.MORE -> {
+                if (!actModeCallback.isSelectable) {
+                    activity.startActionMode(actModeCallback)
+                }
+                toggleItemSelection(true, position, true)
+            }
+        }
     }
 
     override fun getItemCount() = listItems.size
@@ -1047,6 +1116,14 @@ class ItemsAdapter(
         }
     }
 
+    private fun formatItemDate(modified: Long): String {
+        return try {
+            itemDateFormat.format(Date(modified))
+        } catch (e: Exception) {
+            modified.formatDate(activity, dateFormat, timeFormat)
+        }
+    }
+
     private fun setupView(binding: ItemViewBinding, listItem: ListItem) {
         val isSelected = selectedKeys.contains(listItem.path.hashCode())
         binding.apply {
@@ -1065,7 +1142,7 @@ class ItemsAdapter(
                 itemSection?.setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
             } else if (!listItem.isGridTypeDivider) {
                 root.setupViewBackground(activity)
-                root.background = modernCardBackground()
+                root.background = itemBackground
                 itemFrame.isSelected = isSelected
                 val fileName = listItem.name
                 itemName?.text =
@@ -1108,24 +1185,21 @@ class ItemsAdapter(
                 } else {
                     itemDetails?.text = listItem.size.formatSize()
                     itemDate?.beVisible()
-                    itemDate?.text = listItem.modified.formatDate(activity, dateFormat, timeFormat)
+                    itemDate?.text = formatItemDate(listItem.modified)
 
                     val drawable = fileDrawables.getOrElse(
                         key = fileName.substringAfterLast(".").lowercase(Locale.getDefault()),
                         defaultValue = { fileDrawable }
                     )
-                    val options = RequestOptions()
-                        .signature(listItem.getKey())
-                        .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                        .error(drawable)
-                        .transform(CenterCrop(), RoundedCorners(10))
 
-                    val itemToLoad = getImagePathToLoad(listItem.path)
+                    val itemToLoad = getImagePathToLoad(listItem)
                     if (!activity.isDestroyed && itemIcon != null) {
                         Glide.with(activity)
                             .load(itemToLoad)
-                            .transition(DrawableTransitionOptions.withCrossFade())
-                            .apply(options)
+                            .apply(thumbnailOptions)
+                            .signature(listItem.getKey())
+                            .error(drawable)
+                            .transition(thumbnailTransition)
                             .into(itemIcon!!)
                     }
                 }
@@ -1145,16 +1219,27 @@ class ItemsAdapter(
     }
 
     private fun getImagePathToLoad(path: String): Any {
+        return getImagePathToLoad(ListItem(path, path.getFilenameFromPath(), false, 0, 0, 0, false, false))
+    }
+
+    private fun getImagePathToLoad(item: ListItem): Any {
+        val path = item.path
         var itemToLoad = if (path.endsWith(".apk", true)) {
-            val packageInfo =
-                activity.packageManager.getPackageArchiveInfo(path, PackageManager.GET_ACTIVITIES)
-            val appInfo = packageInfo?.applicationInfo
-            if (appInfo != null) {
-                appInfo.sourceDir = path
-                appInfo.publicSourceDir = path
-                appInfo.loadIcon(activity.packageManager)
+            val cacheKey = "$path:${item.modified}"
+            val cached = apkIcons.get(cacheKey)
+            if (cached != null) {
+                cached
             } else {
-                path
+                val packageInfo =
+                    activity.packageManager.getPackageArchiveInfo(path, PackageManager.GET_ACTIVITIES)
+                val appInfo = packageInfo?.applicationInfo
+                if (appInfo != null) {
+                    appInfo.sourceDir = path
+                    appInfo.publicSourceDir = path
+                    appInfo.loadIcon(activity.packageManager)?.also { apkIcons.put(cacheKey, it) }
+                } else {
+                    path
+                }
             }
         } else {
             path

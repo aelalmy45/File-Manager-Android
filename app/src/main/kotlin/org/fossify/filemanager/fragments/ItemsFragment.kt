@@ -165,6 +165,7 @@ class ItemsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerF
                 }
             }.apply {
                 setupZoomListener(zoomListener)
+                binding.itemsList.setItemViewCacheSize(24)
                 binding.itemsList.adapter = this
             }
 
