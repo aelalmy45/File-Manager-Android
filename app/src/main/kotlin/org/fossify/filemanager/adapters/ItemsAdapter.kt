@@ -1034,6 +1034,19 @@ class ItemsAdapter(
         }
     }
 
+    private fun modernCardBackground(): android.graphics.drawable.Drawable {
+        val r = activity.resources.displayMetrics.density * 16f
+        fun shape(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = r
+            setStroke((activity.resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
+        }
+        return android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), shape(0x667C5CFF, 0xFF7C5CFF.toInt()))
+            addState(intArrayOf(), shape(0xFF171B2E.toInt(), 0xFF232946.toInt()))
+        }
+    }
+
     private fun setupView(binding: ItemViewBinding, listItem: ListItem) {
         val isSelected = selectedKeys.contains(listItem.path.hashCode())
         binding.apply {
@@ -1052,6 +1065,9 @@ class ItemsAdapter(
                 itemSection?.setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
             } else if (!listItem.isGridTypeDivider) {
                 root.setupViewBackground(activity)
+                if (isListViewType) {
+                    root.background = modernCardBackground()
+                }
                 itemFrame.isSelected = isSelected
                 val fileName = listItem.name
                 itemName?.text =

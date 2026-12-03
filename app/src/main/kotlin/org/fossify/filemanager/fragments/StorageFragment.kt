@@ -64,6 +64,12 @@ import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
 import java.util.Locale
 
+@Volatile
+private var fallbackSizes: LongArray? = null
+
+@Volatile
+private var fallbackAt = 0L
+
 class StorageFragment(
     context: Context,
     attributeSet: AttributeSet
@@ -319,8 +325,17 @@ class StorageFragment(
 
         if (imagesSize + videosSize + audioSize + documentsSize + archivesSize + othersSize == 0L) {
             // MediaStore returned nothing (seen on some phones): measure the files directly.
-            val sizes = LongArray(6)
-            scanFilesBySize(android.os.Environment.getExternalStorageDirectory(), sizes)
+            val cached = fallbackSizes
+            val sizes = if (cached != null && System.currentTimeMillis() - fallbackAt < 10 * 60 * 1000) {
+                cached
+            } else {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                LongArray(6).also {
+                    scanFilesBySize(android.os.Environment.getExternalStorageDirectory(), it)
+                    fallbackSizes = it
+                    fallbackAt = System.currentTimeMillis()
+                }
+            }
             imagesSize = sizes[0]; videosSize = sizes[1]; audioSize = sizes[2]
             documentsSize = sizes[3]; archivesSize = sizes[4]; othersSize = sizes[5]
         }
