@@ -82,11 +82,17 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
         )
 
         setupFilters()
+        binding.mimetypesPlaceholder.text = getString(R.string.scanning)
+        binding.mimetypesPlaceholder.beVisible()
 
-        ensureBackgroundThread {
+        // its own thread, so it never queues behind other background work on the shared one
+        Thread {
             MediaIndex.refresh(this, !MediaIndex.hasData(this))
-            reFetchItems()
-        }
+            runOnUiThread {
+                binding.mimetypesPlaceholder.text = getString(R.string.no_items_found)
+                reFetchItems()
+            }
+        }.start()
 
         binding.apply {
             mimetypesFastscroller.updateColors(getProperPrimaryColor())

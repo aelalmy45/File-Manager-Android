@@ -1468,9 +1468,9 @@ class ItemsAdapter(
         override val itemFrame: FrameLayout = binding.itemFrame
         override val itemName: TextView = binding.itemName
         override val itemIcon: ImageView = binding.itemIcon
-        override val itemDetails: TextView? = null
+        override val itemDetails: TextView = binding.itemDetails
         override val itemDate: TextView? = null
-        override val itemCheck: ImageView? = null
+        override val itemCheck: ImageView = binding.itemCheck
         override val itemSection: TextView? = null
 
         override fun getRoot(): View = binding.root

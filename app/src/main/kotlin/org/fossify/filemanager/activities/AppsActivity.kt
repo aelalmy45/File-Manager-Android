@@ -15,7 +15,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.commons.extensions.toast
-import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.filemanager.R
 import java.io.File
 
@@ -80,7 +79,7 @@ class AppsActivity : SimpleActivity() {
     }
 
     private fun load() {
-        ensureBackgroundThread {
+        Thread {
             val pm = packageManager
             val entries = ArrayList<AppEntry>()
             pm.getInstalledApplications(0).forEach { info ->
@@ -122,7 +121,7 @@ class AppsActivity : SimpleActivity() {
                     }
                 }
             }
-        }
+        }.start()
     }
 
     private fun render(entries: ArrayList<AppEntry>) {
