@@ -452,11 +452,9 @@ class StorageFragment(
                     usedBytes[volumeName] = totalStorageSpace - freeStorageSpace
                     mainStorageUsageProgressbar.beVisible()
                     freeSpaceValue.text = formatStorageSize(freeStorageSpace)
-                    val totalText = if (marketingTotal > 0) {
-                        formatStorageSize(marketingTotal) + " (" + formatStorageSize(totalStorageSpace) + ")"
-                    } else {
-                        formatStorageSize(totalStorageSpace)
-                    }
+                    // Settings shows the device capacity in decimal units ("32.0 GB") and the free space in binary,
+                    // so the total is formatted the decimal way to read the same.
+                    val totalText = totalStorageSpace.formatSize()
                     totalSpace.text = String.format(context.getString(R.string.total_storage), totalText)
                     freeSpaceLabel.beVisible()
                     getSizes(volumeName)
