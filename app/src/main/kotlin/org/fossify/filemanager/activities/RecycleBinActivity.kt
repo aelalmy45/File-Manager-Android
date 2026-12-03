@@ -10,7 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.fossify.commons.dialogs.ConfirmationDialog
 import org.fossify.commons.extensions.beVisibleIf
-import org.fossify.commons.extensions.ensureBackgroundThread
+import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.extensions.formatDate
 import org.fossify.commons.extensions.formatSize
 import org.fossify.commons.extensions.getTimeFormat

@@ -2,7 +2,7 @@ package org.fossify.filemanager.helpers
 
 import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.commons.extensions.deleteFromMediaStore
-import org.fossify.commons.extensions.ensureBackgroundThread
+import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.commons.extensions.internalStoragePath
 import org.fossify.commons.extensions.isPathOnOTG
 import org.fossify.commons.extensions.isRestrictedSAFOnlyRoot
