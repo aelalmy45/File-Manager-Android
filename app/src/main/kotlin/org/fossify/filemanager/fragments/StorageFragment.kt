@@ -392,12 +392,11 @@ class StorageFragment(
                     context.getSystemService(AppCompatActivity.STORAGE_STATS_SERVICE) as StorageStatsManager
                 val uuid = StorageManager.UUID_DEFAULT
                 // Match Android Settings: the usable partition and the free space without reclaimable cache.
-                val statTotal = storageStatsManager.getTotalBytes(uuid)
-                val dataStat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
-                partitionTotal = dataStat.totalBytes
-                totalStorageSpace = partitionTotal
-                freeStorageSpace = dataStat.availableBytes
-                marketingTotal = statTotal
+                // Same calls Android Settings uses, so the numbers line up with it
+                totalStorageSpace = storageStatsManager.getTotalBytes(uuid)
+                freeStorageSpace = storageStatsManager.getFreeBytes(uuid)
+                partitionTotal = totalStorageSpace
+                marketingTotal = 0L
             } else {
                 volumeName = storageVolume.uuid!!.lowercase(Locale.US)
                 totalStorageSpace = file.totalSpace

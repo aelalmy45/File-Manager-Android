@@ -30,10 +30,18 @@ import org.fossify.filemanager.helpers.MAX_COLUMN_COUNT
 import org.fossify.filemanager.interfaces.ItemOperationsListener
 import org.fossify.filemanager.models.ListItem
 import java.io.File
+import java.util.Locale
 
 class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPagerFragment<MyViewPagerFragment.RecentsInnerBinding>(context, attributeSet),
     ItemOperationsListener {
     private val RECENTS_LIMIT = 50
+    private val RECENTS_QUERY_LIMIT = 300
+
+    /** Logs, databases and app-private files are not things anyone opens from Recents. */
+    private val JUNK_EXTENSIONS = setOf(
+        "db", "db-wal", "db-shm", "wal", "shm", "log", "mmap", "mmap2", "tmp", "temp",
+        "trace", "bak", "cache", "lock", "pid", "dog3"
+    )
     private var filesIgnoringSearch = ArrayList<ListItem>()
     private var lastSearchedText = ""
     private var zoomListener: MyRecyclerView.MyZoomListener? = null
@@ -164,7 +172,7 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
 
         try {
             val queryArgs = bundleOf(
-                ContentResolver.QUERY_ARG_LIMIT to RECENTS_LIMIT,
+                ContentResolver.QUERY_ARG_LIMIT to RECENTS_QUERY_LIMIT,
                 ContentResolver.QUERY_ARG_SORT_COLUMNS to arrayOf(FileColumns.DATE_MODIFIED),
                 ContentResolver.QUERY_ARG_SORT_DIRECTION to ContentResolver.QUERY_SORT_DIRECTION_DESCENDING
             )
@@ -182,7 +190,10 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
                         val modified = cursor.getLongValue(FileColumns.DATE_MODIFIED) * 1000
                         val isHiddenFile = name.startsWith(".")
                         val shouldShow = showHidden || (!isHiddenFile && !path.isPathInHiddenFolder())
-                        if (shouldShow && activity?.getDoesFilePathExist(path) == true) {
+                        if (listItems.size >= RECENTS_LIMIT) {
+                            break
+                        }
+                        if (shouldShow && !isJunkFile(path, name) && activity?.getDoesFilePathExist(path) == true) {
                             if (wantedMimeTypes.any { isProperMimeType(it, path, false) }) {
                                 val fileDirItem = ListItem(path, name, false, 0, size, modified, false, false)
                                 listItems.add(fileDirItem)
@@ -198,6 +209,15 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
         activity?.runOnUiThread {
             callback(listItems)
         }
+    }
+
+    private fun isJunkFile(path: String, name: String): Boolean {
+        val lowerPath = path.lowercase(Locale.US)
+        if (lowerPath.contains("/android/data/") || lowerPath.contains("/android/obb/")) {
+            return true
+        }
+        val extension = name.substringAfterLast('.', "").lowercase(Locale.US)
+        return extension in JUNK_EXTENSIONS
     }
 
     private fun getRecyclerAdapter() = binding.recentsList.adapter as? ItemsAdapter
