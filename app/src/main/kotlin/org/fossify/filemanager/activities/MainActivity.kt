@@ -251,8 +251,8 @@ class MainActivity : SimpleActivity() {
                     R.id.stop_showing_hidden -> tryToggleTemporarilyShowHidden()
                     R.id.column_count -> changeColumnCount()
                     R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
-                    R.id.storage_analyzer -> startActivity(Intent(this, StorageAnalyzerActivity::class.java))
-                    R.id.duplicate_finder -> startActivity(Intent(this, DuplicatesActivity::class.java))
+                    R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
+                    R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
                     R.id.settings -> launchSettings()
                     R.id.about -> launchAbout()
                     else -> return@setOnMenuItemClickListener false
