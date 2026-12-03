@@ -51,7 +51,6 @@
     <string name="termux_open_failed">مقدرش يفتح Termux. فعل allow-external-apps=true في ~/.termux/termux.properties</string>
     <string name="storage_analyzer">محلل التخزين</string>
     <string name="duplicate_finder">الملفات المكررة</string>
-    <string name="scanning">جاري الفحص…</string>
     <string name="files_scanned">ملف تم فحصه</string>
     <string name="used_of">من</string>
     <string name="free_space">فاضية</string>
@@ -100,5 +99,4 @@
     <string name="filter_last_month">آخر ٣٠ يوم</string>
     <string name="filter_over_5mb">أكبر من ٥ MB</string>
     <string name="filter_over_50mb">أكبر من ٥٠ MB</string>
-    <string name="scanning">بجمع الملفات…</string>
 </resources>

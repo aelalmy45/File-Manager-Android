@@ -67,7 +67,6 @@
     <string name="termux_open_failed">Could not open Termux. Set allow-external-apps=true in ~/.termux/termux.properties</string>
     <string name="storage_analyzer">Storage analyzer</string>
     <string name="duplicate_finder">Duplicate finder</string>
-    <string name="scanning">Scanning…</string>
     <string name="files_scanned">files scanned</string>
     <string name="used_of">of</string>
     <string name="free_space">free</string>
@@ -116,5 +115,4 @@
     <string name="filter_last_month">Last 30 days</string>
     <string name="filter_over_5mb">Over 5 MB</string>
     <string name="filter_over_50mb">Over 50 MB</string>
-    <string name="scanning">Collecting files…</string>
 </resources>
