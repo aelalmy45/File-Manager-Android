@@ -1251,7 +1251,7 @@ class ItemsAdapter(
                 if (appInfo != null) {
                     appInfo.sourceDir = path
                     appInfo.publicSourceDir = path
-                    appInfo.loadIcon(activity.packageManager)?.also { apkIcons.put(cacheKey, it) }
+                    appInfo.loadIcon(activity.packageManager)?.also { apkIcons.put(cacheKey, it) } ?: path
                 } else {
                     path
                 }

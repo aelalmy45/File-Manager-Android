@@ -19,7 +19,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.fossify.filemanager.R
-import org.fossify.filemanager.activities.SimpleActivity
+import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.filemanager.activities.UiKit
 
 /**
@@ -27,7 +27,7 @@ import org.fossify.filemanager.activities.UiKit
  * Slides up from the bottom, then the buttons pop in one after another.
  */
 class FileActionsSheet(
-    private val activity: SimpleActivity,
+    private val activity: BaseSimpleActivity,
     private val itemName: String,
     private val onAction: (Action) -> Unit,
     private val onDismissWithoutAction: () -> Unit,
