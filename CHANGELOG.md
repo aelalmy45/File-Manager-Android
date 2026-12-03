@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2 - category screens, apps, folder sizes
+
+Frozen from test-12. versionCode 25.
+
+- Storage tab category rows open a real list of every file of that type, gathered from internal storage and the SD card: sort, filters (all / last 30 days / over 5 MB / over 50 MB), search, list and grid, and the same long-press actions as the Files tab. The lists read a local file index instead of Android's media database, which comes back empty on some phones.
+- App folders (Android/data, Android/obb, Android/media) are indexed too, so videos and archives appear.
+- Cache junk stays out: cache and tmp folders, `*.tmp`, `*.crypt14` and `*_thumb` files.
+- "Apps and system" opens an apps list with each app's size, the app info page on tap, uninstall on long press, and real app + data sizes once usage access is granted.
+- Files tab: folder rows show the folder's total size next to the item count, computed in the background and cached.
+- Recycle bin from v1.1 is unchanged and working.
+- Known issue: in grid view the file name and size are still drawn over the photo instead of on a caption line under it. Deferred to the next version by request.
+
 ## v1.1 - recycle bin
 
 Frozen from test-9. versionCode 22.
