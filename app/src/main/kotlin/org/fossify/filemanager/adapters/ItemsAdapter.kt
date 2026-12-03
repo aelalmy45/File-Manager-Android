@@ -311,35 +311,50 @@ class ItemsAdapter(
             return
         }
 
+        val selectionKey = listItems[position].path.hashCode()
         toggleItemSelection(true, position, false)
         FileActionsSheet(
             activity = activity,
             itemName = item.name,
             onAction = { action -> runSheetAction(action, position) },
-            onDismissWithoutAction = { finishActMode() }
+            onDismissWithoutAction = { deselectKey(selectionKey) }
         ).show()
     }
 
+    private fun deselectKey(key: Int) {
+        val position = getItemKeyPosition(key)
+        if (position != -1) {
+            toggleItemSelection(false, position, false)
+        } else {
+            selectedKeys.remove(key)
+        }
+    }
+
     private fun runSheetAction(action: FileActionsSheet.Action, position: Int) {
+        val selectionKey = listItems.getOrNull(position)?.path?.hashCode()
         when (action) {
             FileActionsSheet.Action.COPY -> copyMoveTo(true)
             FileActionsSheet.Action.MOVE -> tryMoveFiles()
-            FileActionsSheet.Action.SHARE -> {
-                shareFiles()
-                finishActMode()
-            }
-
+            FileActionsSheet.Action.SHARE -> shareFiles()
             FileActionsSheet.Action.TERMUX -> openInTermux(false)
             FileActionsSheet.Action.NEOVIM -> openInTermux(true)
             FileActionsSheet.Action.RENAME -> displayRenameDialog()
-            FileActionsSheet.Action.DELETE -> if (config.skipDeleteConfirmation) deleteFiles() else askConfirmDelete()
+            FileActionsSheet.Action.DELETE -> {
+                // deleteFiles() reads the selection again when the confirmation is accepted
+                if (config.skipDeleteConfirmation) deleteFiles() else askConfirmDelete()
+                return
+            }
+
             FileActionsSheet.Action.MORE -> {
                 if (!actModeCallback.isSelectable) {
                     activity.startActionMode(actModeCallback)
                 }
                 toggleItemSelection(true, position, true)
+                return
             }
         }
+
+        selectionKey?.let { deselectKey(it) }
     }
 
     override fun getItemCount() = listItems.size
