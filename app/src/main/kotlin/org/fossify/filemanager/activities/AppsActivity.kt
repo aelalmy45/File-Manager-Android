@@ -1,6 +1,5 @@
 package org.fossify.filemanager.activities
 
-import android.app.AppOpsManager
 import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -20,12 +19,18 @@ import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.filemanager.R
 import java.io.File
 
-/** Every installed app and how much space it takes, with the way to its info page. */
+/**
+ * Every installed app and how much space it takes.
+ *
+ * The list is drawn as soon as the app sizes are known and the data sizes are filled in row by row
+ * afterwards, so the screen never sits empty while the system answers.
+ */
 class AppsActivity : SimpleActivity() {
     private lateinit var content: LinearLayout
     private lateinit var summary: TextView
+    private val sizeViews = HashMap<String, TextView>()
 
-    private data class AppEntry(val packageName: String, val label: String, val size: Long, val data: Long)
+    private data class AppEntry(val packageName: String, val label: String, val size: Long, var data: Long = 0L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,22 +64,23 @@ class AppsActivity : SimpleActivity() {
             topMargin = UiKit.dp(this@AppsActivity, top)
         }
 
-    private fun hasUsageAccess(): Boolean {
-        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-        val mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
-        return mode == AppOpsManager.MODE_ALLOWED
+    /**
+     * The system answers this only when usage access is really granted, so asking it directly beats
+     * reading the app-op, which some vendor ROMs report wrongly.
+     */
+    private fun storageStats(): StorageStatsManager? {
+        val manager = getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager ?: return null
+        return try {
+            manager.queryStatsForPackage(StorageManager.UUID_DEFAULT, packageName, Process.myUserHandle())
+            manager
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun load() {
         ensureBackgroundThread {
             val pm = packageManager
-            val allowed = hasUsageAccess()
-            val statsManager = if (allowed) {
-                getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
-            } else {
-                null
-            }
-
             val entries = ArrayList<AppEntry>()
             pm.getInstalledApplications(0).forEach { info ->
                 if (info.packageName == packageName) {
@@ -87,38 +93,48 @@ class AppsActivity : SimpleActivity() {
                 } catch (e: Exception) {
                 }
 
-                var dataSize = 0L
-                if (statsManager != null) {
-                    try {
-                        val stats = statsManager.queryStatsForPackage(StorageManager.UUID_DEFAULT, info.packageName, Process.myUserHandle())
-                        dataSize = stats.appBytes + stats.dataBytes + stats.cacheBytes
-                    } catch (e: Exception) {
-                    }
-                }
-
                 val label = try {
                     info.loadLabel(pm).toString()
                 } catch (e: Exception) {
                     info.packageName
                 }
 
-                entries.add(AppEntry(info.packageName, label, apkSize, dataSize))
+                entries.add(AppEntry(info.packageName, label, apkSize))
             }
 
-            entries.sortByDescending { it.size + it.data }
-            runOnUiThread { render(entries, allowed) }
+            entries.sortByDescending { it.size }
+            runOnUiThread { render(entries) }
+
+            val statsManager = storageStats()
+            if (statsManager != null) {
+                entries.forEach { entry ->
+                    val dataSize = try {
+                        val stats = statsManager.queryStatsForPackage(StorageManager.UUID_DEFAULT, entry.packageName, Process.myUserHandle())
+                        stats.appBytes + stats.dataBytes + stats.cacheBytes
+                    } catch (e: Exception) {
+                        0L
+                    }
+
+                    if (dataSize > 0L) {
+                        entry.data = dataSize
+                        runOnUiThread { updateSize(entry) }
+                    }
+                }
+            }
         }
     }
 
-    private fun render(entries: ArrayList<AppEntry>, allowed: Boolean) {
+    private fun render(entries: ArrayList<AppEntry>) {
         while (content.childCount > 2) {
             content.removeViewAt(2)
         }
+        sizeViews.clear()
 
+        val withData = entries.any { it.data > 0L }
         val total = entries.sumOf { it.size + it.data }
         summary.text = getString(R.string.apps_summary, entries.size, UiKit.humanSize(total))
 
-        if (!allowed) {
+        if (!withData) {
             content.addView(permissionCard(), lp(top = 14))
         }
 
@@ -126,6 +142,18 @@ class AppsActivity : SimpleActivity() {
 
         entries.forEach { entry ->
             content.addView(appRow(entry), lp(top = 8))
+        }
+    }
+
+    private fun updateSize(entry: AppEntry) {
+        sizeViews[entry.packageName]?.text = sizeText(entry)
+    }
+
+    private fun sizeText(entry: AppEntry): String {
+        return if (entry.data > 0L) {
+            getString(R.string.app_size_both, UiKit.humanSize(entry.size), UiKit.humanSize(entry.data))
+        } else {
+            UiKit.humanSize(entry.size)
         }
     }
 
@@ -183,12 +211,9 @@ class AppsActivity : SimpleActivity() {
             }
         }
         texts.addView(UiKit.text(this, entry.label, 14.5f, bold = true))
-        val sizeText = if (entry.data > 0L) {
-            getString(R.string.app_size_both, UiKit.humanSize(entry.size), UiKit.humanSize(entry.data))
-        } else {
-            UiKit.humanSize(entry.size)
-        }
-        texts.addView(UiKit.text(this, sizeText, 11.5f, UiKit.MUTED), lp(top = 3))
+        val sizeView = UiKit.text(this, sizeText(entry), 11.5f, UiKit.MUTED)
+        sizeViews[entry.packageName] = sizeView
+        texts.addView(sizeView, lp(top = 3))
         row.addView(texts)
 
         row.setOnClickListener { openAppInfo(entry.packageName) }

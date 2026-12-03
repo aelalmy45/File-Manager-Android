@@ -35,7 +35,12 @@ object MediaIndex {
     )
     private val archiveExt = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "apk", "jar", "iso", "tgz", "zst")
 
-    private val skippedFolderNames = setOf(".recycle_bin", ".thumbnails", "lost+found", ".trashed", ".trash")
+    private val skippedFolderNames = setOf(
+        ".recycle_bin", ".thumbnails", "lost+found", ".trashed", ".trash",
+        "cache", "code_cache", "tmp", "temp", "no_backup"
+    )
+
+    private val skippedFileEndings = setOf(".tmp", ".temp", ".crypt", ".crypt12", ".crypt14", ".crypt15")
 
     private class Helper(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
         override fun onCreate(db: SQLiteDatabase) {
@@ -99,15 +104,10 @@ object MediaIndex {
                         continue
                     }
 
-                    val parentName = file.parentFile?.name
-                    if (parentName == "Android" && (name == "data" || name == "obb")) {
-                        continue
-                    }
-
                     stack.add(file)
                 } else {
                     val size = file.length()
-                    if (size <= 0L) {
+                    if (size <= 0L || isCacheFile(name)) {
                         continue
                     }
 
@@ -124,6 +124,14 @@ object MediaIndex {
                 }
             }
         }
+    }
+
+    private fun isCacheFile(name: String): Boolean {
+        val lower = name.lowercase(Locale.getDefault())
+        if (lower.contains("_thumb") || lower.endsWith("_thumb")) {
+            return true
+        }
+        return skippedFileEndings.any { lower.endsWith(it) }
     }
 
     private fun categoryOf(name: String): String {
