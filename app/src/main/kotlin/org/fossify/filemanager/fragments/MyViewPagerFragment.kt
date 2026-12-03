@@ -9,7 +9,10 @@ import org.fossify.commons.models.FileDirItem
 import org.fossify.commons.views.MyFloatingActionButton
 import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.MainActivity
+import org.fossify.commons.extensions.isPathOnOTG
+import org.fossify.commons.extensions.isRestrictedSAFOnlyRoot
 import org.fossify.filemanager.activities.SimpleActivity
+import org.fossify.filemanager.helpers.RecycleBin
 import org.fossify.filemanager.databinding.ItemsFragmentBinding
 import org.fossify.filemanager.databinding.RecentsFragmentBinding
 import org.fossify.filemanager.databinding.StorageFragmentBinding
@@ -64,12 +67,24 @@ abstract class MyViewPagerFragment<BINDING : MyViewPagerFragment.InnerBinding>(c
 
         if (context!!.isPathOnRoot(firstPath)) {
             RootHelpers(activity!!).deleteFiles(files)
-        } else {
-            (activity as SimpleActivity).deleteFiles(files, hasFolder) {
-                if (!it) {
-                    activity!!.runOnUiThread {
-                        activity!!.toast(R.string.unknown_error_occurred)
-                    }
+            return
+        }
+
+        val simpleActivity = activity as SimpleActivity
+        RecycleBin.trash(simpleActivity, files) { trashed, failed ->
+            if (trashed > 0) {
+                simpleActivity.toast(R.string.moved_to_bin)
+            }
+
+            if (failed.isNotEmpty()) {
+                // files on OTG or behind SAF cannot be moved to the bin, delete them the old way
+                val untrashable = failed.filter { simpleActivity.isPathOnOTG(it.path) || simpleActivity.isRestrictedSAFOnlyRoot(it.path) }
+                val others = failed.filter { it !in untrashable }
+                if (untrashable.isNotEmpty()) {
+                    simpleActivity.deleteFiles(ArrayList(untrashable), hasFolder) { }
+                }
+                if (others.isNotEmpty()) {
+                    simpleActivity.toast(R.string.bin_failed)
                 }
             }
         }

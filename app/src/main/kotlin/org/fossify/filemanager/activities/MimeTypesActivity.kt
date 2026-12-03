@@ -20,6 +20,7 @@ import org.fossify.commons.models.RadioItem
 import org.fossify.commons.views.MyGridLayoutManager
 import org.fossify.commons.views.MyRecyclerView
 import org.fossify.filemanager.R
+import org.fossify.filemanager.helpers.RecycleBin
 import org.fossify.filemanager.adapters.ItemsAdapter
 import org.fossify.filemanager.databinding.ActivityMimetypesBinding
 import org.fossify.filemanager.dialogs.ChangeSortingDialog
@@ -121,12 +122,14 @@ class MimeTypesActivity : SimpleActivity(), ItemOperationsListener {
     }
 
     override fun deleteFiles(files: ArrayList<FileDirItem>) {
-        deleteFiles(files, false) {
-            if (!it) {
-                runOnUiThread {
-                    toast(R.string.unknown_error_occurred)
-                }
+        RecycleBin.trash(this, files) { trashed, failed ->
+            if (trashed > 0) {
+                toast(R.string.moved_to_bin)
             }
+            if (failed.isNotEmpty()) {
+                toast(R.string.bin_failed)
+            }
+            refreshFragment()
         }
     }
 

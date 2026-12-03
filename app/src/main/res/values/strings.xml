@@ -90,4 +90,18 @@
     <string name="neovim_sheet_subtitle">nvim .</string>
     <string name="termux_home">Termux home folder</string>
     <string name="termux_home_limit">Termux keeps its home folder inside its own private data, and Android does not let any other app read that without root. What the app can show is everything Termux sees in shared storage (~/storage/shared), the same as /storage/emulated/0. Open it?</string>
+    <string name="recycle_bin">Recycle bin</string>
+    <string name="bin_empty">The bin is empty</string>
+    <string name="bin_empty_hint">Anything you delete lands here, and you can bring it back from this screen.</string>
+    <string name="bin_summary">%1$d items - %2$s</string>
+    <string name="deleted_on">Deleted %s</string>
+    <string name="restore">Restore</string>
+    <string name="delete_forever">Delete forever</string>
+    <string name="empty_bin">Empty bin</string>
+    <string name="empty_bin_confirm">Delete everything in the bin for good?</string>
+    <string name="delete_forever_confirm">Delete %s for good?</string>
+    <string name="restored">Restored</string>
+    <string name="bin_emptied">Bin emptied, %1$d items deleted</string>
+    <string name="moved_to_bin">Moved to the recycle bin</string>
+    <string name="bin_failed">Could not move some files to the bin</string>
 </resources>

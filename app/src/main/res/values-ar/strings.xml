@@ -74,4 +74,18 @@
     <string name="neovim_sheet_subtitle">nvim .</string>
     <string name="termux_home">مجلد Termux</string>
     <string name="termux_home_limit">Termux بيحط ملفاته في مجلد خاص بيه، وأندرويد بيمنع أي تطبيق تاني يقراه من غير روت. اللي التطبيق يقدر يوصله هو كل اللي Termux شايفه في التخزين المشترك (~/storage/shared)، وده نفسه مجلد /storage/emulated/0. أفتحه؟</string>
+    <string name="recycle_bin">سلة المحذوفات</string>
+    <string name="bin_empty">سلة المحذوفات فاضية</string>
+    <string name="bin_empty_hint">أي حاجة تحذفها هتتنقل هنا، وتقدر ترجعها من الشاشة دي.</string>
+    <string name="bin_summary">%1$d عنصر - %2$s</string>
+    <string name="deleted_on">اتحذف %s</string>
+    <string name="restore">استعادة</string>
+    <string name="delete_forever">حذف نهائي</string>
+    <string name="empty_bin">إفراغ السلة</string>
+    <string name="empty_bin_confirm">تحذف كل اللي في السلة نهائي؟</string>
+    <string name="delete_forever_confirm">تحذف %s نهائي؟</string>
+    <string name="restored">تم الاسترجاع</string>
+    <string name="bin_emptied">تم إفراغ السلة، اتحذف %1$d عنصر</string>
+    <string name="moved_to_bin">اتنقل لسلة المحذوفات</string>
+    <string name="bin_failed">مقدرتش أنقل بعض الملفات للسلة</string>
 </resources>
