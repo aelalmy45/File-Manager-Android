@@ -23,9 +23,31 @@ class SettingsActivity : SimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
+        modernizeRows()
         binding.apply {
             setupEdgeToEdge(padBottomSystem = listOf(settingsNestedScrollview))
             setupMaterialScrollListener(binding.settingsNestedScrollview, binding.settingsAppbar)
+        }
+    }
+
+    // Turn the settings rows into rounded cards that slide in.
+    private fun modernizeRows() {
+        val d = resources.displayMetrics.density
+        var index = 0
+        for (i in 0 until binding.settingsHolder.childCount) {
+            val v = binding.settingsHolder.getChildAt(i)
+            if (v is android.widget.RelativeLayout) {
+                v.background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF171B2E.toInt())
+                    cornerRadius = 16 * d
+                    setStroke(d.toInt().coerceAtLeast(1), 0xFF232946.toInt())
+                }
+                (v.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.setMargins((12 * d).toInt(), (4 * d).toInt(), (12 * d).toInt(), (4 * d).toInt())
+                v.alpha = 0f
+                v.translationY = 20 * d
+                v.animate().alpha(1f).translationY(0f).setStartDelay((index * 30L).coerceAtMost(500L)).setDuration(280).start()
+                index++
+            }
         }
     }
 

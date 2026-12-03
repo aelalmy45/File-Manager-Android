@@ -17,13 +17,13 @@ class App : FossifyApp() {
     // One-time default colors for the modern dark look. The user can still change them in Settings.
     private fun applyModernTheme() {
         val prefs = getSharedPreferences("aelalmy_ui", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("modern_theme_v1", false)) return
+        if (prefs.getBoolean("modern_theme_v2", false)) return
         baseConfig.apply {
             textColor = 0xFFEEF0FA.toInt()
             backgroundColor = 0xFF0D0F1A.toInt()
-            primaryColor = 0xFF141828.toInt()
-            accentColor = 0xFF7C5CFF.toInt()
+            primaryColor = 0xFF7C5CFF.toInt()
+            accentColor = 0xFF00D1B2.toInt()
         }
-        prefs.edit().putBoolean("modern_theme_v1", true).apply()
+        prefs.edit().putBoolean("modern_theme_v2", true).apply()
     }
 }

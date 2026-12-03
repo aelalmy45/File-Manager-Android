@@ -1,5 +1,14 @@
 <resources>
 
-    <style name="AppTheme" parent="AppTheme.Base" />
+    <style name="ModernWindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/modern_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/modern_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/modern_pop_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/modern_pop_exit</item>
+    </style>
+
+    <style name="AppTheme" parent="AppTheme.Base">
+        <item name="android:windowAnimationStyle">@style/ModernWindowAnimation</item>
+    </style>
 
 </resources>

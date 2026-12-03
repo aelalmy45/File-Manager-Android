@@ -1065,9 +1065,7 @@ class ItemsAdapter(
                 itemSection?.setTextSize(TypedValue.COMPLEX_UNIT_PX, fontSize)
             } else if (!listItem.isGridTypeDivider) {
                 root.setupViewBackground(activity)
-                if (isListViewType) {
-                    root.background = modernCardBackground()
-                }
+                root.background = modernCardBackground()
                 itemFrame.isSelected = isSelected
                 val fileName = listItem.name
                 itemName?.text =

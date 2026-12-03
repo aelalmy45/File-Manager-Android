@@ -139,6 +139,19 @@ class StorageFragment(
                 archivesHolder.setOnClickListener { launchMimetypeActivity(ARCHIVES, volumeName) }
                 othersHolder.setOnClickListener { launchMimetypeActivity(OTHERS, volumeName) }
             }
+            volumeBinding.root.apply {
+                val d = context.resources.displayMetrics.density
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF171B2E.toInt())
+                    cornerRadius = 20 * d
+                    setStroke(d.toInt().coerceAtLeast(1), 0xFF232946.toInt())
+                }
+                setPadding(paddingLeft + (8 * d).toInt(), paddingTop + (8 * d).toInt(), paddingRight + (8 * d).toInt(), paddingBottom + (8 * d).toInt())
+                (layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.setMargins((12 * d).toInt(), (8 * d).toInt(), (12 * d).toInt(), (8 * d).toInt())
+                alpha = 0f
+                translationY = 24 * d
+                animate().alpha(1f).translationY(0f).setDuration(320).start()
+            }
             binding.storageVolumesHolder.addView(volumeBinding.root)
         }
 
