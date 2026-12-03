@@ -44,4 +44,23 @@
     <string name="audio_file">ملف صوتي</string>
     <string name="video_file">ملف فيديو</string>
     <string name="other_file">ملف آخر</string>
+    <string name="open_in_termux">افتح في Termux</string>
+    <string name="open_in_neovim">افتح في Neovim</string>
+    <string name="termux_not_installed">Termux مش منصب</string>
+    <string name="termux_permission_needed">اسمح بصلاحية Termux وبعدين اضغط تاني</string>
+    <string name="termux_open_failed">مقدرش يفتح Termux. فعل allow-external-apps=true في ~/.termux/termux.properties</string>
+    <string name="storage_analyzer">محلل التخزين</string>
+    <string name="duplicate_finder">الملفات المكررة</string>
+    <string name="scanning">جاري الفحص…</string>
+    <string name="files_scanned">ملف تم فحصه</string>
+    <string name="used_of">من</string>
+    <string name="free_space">فاضية</string>
+    <string name="folders">المجلدات</string>
+    <string name="largest_files">أكبر الملفات</string>
+    <string name="no_duplicates">مفيش ملفات مكررة</string>
+    <string name="duplicate_groups">مجموعة مكررة</string>
+    <string name="oldest_kept">الأقدم، هيفضل</string>
+    <string name="move_to_trash">انقل للسلة</string>
+    <string name="trash_confirm">تنقل %1$d ملف لمجلد %2$s؟ تقدر ترجعهم منه.</string>
+    <string name="moved_n">تم نقل %1$d ملف</string>
 </resources>

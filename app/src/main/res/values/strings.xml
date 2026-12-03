@@ -60,4 +60,23 @@
         Haven't found some strings? There's more at
         https://github.com/FossifyOrg/Commons/tree/master/commons/src/main/res
     -->
+    <string name="open_in_termux">Open in Termux</string>
+    <string name="open_in_neovim">Open in Neovim</string>
+    <string name="termux_not_installed">Termux is not installed</string>
+    <string name="termux_permission_needed">Allow the Termux permission, then tap again</string>
+    <string name="termux_open_failed">Could not open Termux. Set allow-external-apps=true in ~/.termux/termux.properties</string>
+    <string name="storage_analyzer">Storage analyzer</string>
+    <string name="duplicate_finder">Duplicate finder</string>
+    <string name="scanning">Scanning…</string>
+    <string name="files_scanned">files scanned</string>
+    <string name="used_of">of</string>
+    <string name="free_space">free</string>
+    <string name="folders">Folders</string>
+    <string name="largest_files">Largest files</string>
+    <string name="no_duplicates">No duplicate files found</string>
+    <string name="duplicate_groups">duplicate groups</string>
+    <string name="oldest_kept">Oldest, kept</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="trash_confirm">Move %1$d files to the %2$s folder? You can restore them from there.</string>
+    <string name="moved_n">Moved %1$d files</string>
 </resources>

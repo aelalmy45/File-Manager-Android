@@ -105,6 +105,7 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
+import org.fossify.filemanager.helpers.TermuxLauncher
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_OTHER
@@ -180,6 +181,8 @@ class ItemsAdapter(
             findItem(R.id.cab_open_as).isVisible = isOneFileSelected()
             findItem(R.id.cab_set_as).isVisible = isOneFileSelected()
             findItem(R.id.cab_create_shortcut).isVisible = isOneItemSelected()
+            findItem(R.id.cab_open_termux).isVisible = isOneItemSelected()
+            findItem(R.id.cab_open_nvim).isVisible = isOneItemSelected()
 
             checkHideBtnVisibility(this)
         }
@@ -199,6 +202,8 @@ class ItemsAdapter(
             R.id.cab_unhide -> toggleFileVisibility(false)
             R.id.cab_create_shortcut -> createShortcut()
             R.id.cab_copy_path -> copyPath()
+            R.id.cab_open_termux -> openInTermux(false)
+            R.id.cab_open_nvim -> openInTermux(true)
             R.id.cab_set_as -> setAs()
             R.id.cab_open_with -> openWith()
             R.id.cab_open_as -> openAs()
@@ -474,6 +479,11 @@ class ItemsAdapter(
 
     private fun copyPath() {
         activity.copyToClipboard(getFirstSelectedItemPath())
+        finishActMode()
+    }
+
+    private fun openInTermux(nvim: Boolean) {
+        TermuxLauncher.open(activity, getFirstSelectedItemPath(), nvim)
         finishActMode()
     }
 

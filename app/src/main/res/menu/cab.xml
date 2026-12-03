@@ -48,6 +48,16 @@
         android:title="@string/create_shortcut"
         app:showAsAction="never" />
     <item
+        android:id="@+id/cab_open_termux"
+        android:showAsAction="never"
+        android:title="@string/open_in_termux"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/cab_open_nvim"
+        android:showAsAction="never"
+        android:title="@string/open_in_neovim"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/cab_copy_path"
         android:showAsAction="never"
         android:title="@string/copy_path"
