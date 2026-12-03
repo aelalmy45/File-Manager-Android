@@ -106,6 +106,7 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
+import org.fossify.filemanager.helpers.FolderSizes
 import org.fossify.filemanager.helpers.TermuxLauncher
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
@@ -1191,7 +1192,14 @@ class ItemsAdapter(
 
                 if (listItem.isDirectory) {
                     itemIcon?.setImageDrawable(folderDrawable)
-                    itemDetails?.text = getChildrenCnt(listItem)
+                    val childrenCnt = getChildrenCnt(listItem)
+                    val knownSize = FolderSizes.cached(listItem.path)
+                    itemDetails?.text = if (knownSize != null) {
+                        "$childrenCnt · ${knownSize.formatSize()}"
+                    } else {
+                        childrenCnt
+                    }
+                    requestFolderSize(listItem.path)
                     itemDate?.beGone()
                 } else {
                     itemDetails?.text = listItem.size.formatSize()
@@ -1213,6 +1221,18 @@ class ItemsAdapter(
                             .transition(thumbnailTransition)
                             .into(itemIcon!!)
                     }
+                }
+            }
+        }
+    }
+
+    /** Fills the size in when the background walk finishes, without touching the rest of the row. */
+    private fun requestFolderSize(path: String) {
+        FolderSizes.request(path) { folderPath, _ ->
+            activity.runOnUiThread {
+                val index = listItems.indexOfFirst { it.path == folderPath }
+                if (index >= 0 && index + positionOffset in 0 until itemCount) {
+                    notifyItemChanged(index + positionOffset)
                 }
             }
         }
