@@ -63,4 +63,5 @@
     <string name="move_to_trash">انقل للسلة</string>
     <string name="trash_confirm">تنقل %1$d ملف لمجلد %2$s؟ تقدر ترجعهم منه.</string>
     <string name="moved_n">تم نقل %1$d ملف</string>
+    <string name="apps_and_system">التطبيقات والنظام</string>
 </resources>

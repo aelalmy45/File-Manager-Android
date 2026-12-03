@@ -75,6 +75,7 @@ class StorageFragment(
     attributeSet: AttributeSet
 ) : MyViewPagerFragment<MyViewPagerFragment.StorageInnerBinding>(context, attributeSet), ItemOperationsListener {
     private val SIZE_DIVIDER = 100000
+    private val usedBytes = HashMap<String, Long>()
     private var allDeviceListItems = ArrayList<ListItem>()
     private var lastSearchedText = ""
     private lateinit var binding: StorageFragmentBinding
@@ -195,6 +196,8 @@ class StorageFragment(
                 archivesProgressbar.setIndicatorColor(tealColor)
                 archivesProgressbar.trackColor = tealColor.adjustAlpha(LOWER_ALPHA)
 
+                appsProgressbar.setIndicatorColor(properPrimaryColor)
+                appsProgressbar.trackColor = properPrimaryColor.adjustAlpha(LOWER_ALPHA)
                 othersProgressbar.setIndicatorColor(pinkColor)
                 othersProgressbar.trackColor = pinkColor.adjustAlpha(LOWER_ALPHA)
 
@@ -248,6 +251,11 @@ class StorageFragment(
                     archivesSize.text = fileSizeArchives.formatSize()
                     archivesProgressbar.progress = (fileSizeArchives / SIZE_DIVIDER).toInt()
 
+                    val used = usedBytes[volumeName] ?: 0L
+                    val known = fileSizeImages + fileSizeVideos + fileSizeAudios + fileSizeDocuments + fileSizeArchives + fileSizeOthers
+                    val appsAndSystem = (used - known).coerceAtLeast(0L)
+                    appsSize.text = appsAndSystem.formatSize()
+                    appsProgressbar.progress = (appsAndSystem / SIZE_DIVIDER).toInt()
                     othersSize.text = fileSizeOthers.formatSize()
                     othersProgressbar.progress = (fileSizeOthers / SIZE_DIVIDER).toInt()
                 }
@@ -372,6 +380,8 @@ class StorageFragment(
 
         externalDirs.forEach { file ->
             val volumeName: String
+            var partitionTotal = 0L
+            var marketingTotal = 0L
             val totalStorageSpace: Long
             val freeStorageSpace: Long
             val storageVolume = storageManager.getStorageVolume(file) ?: return
@@ -381,8 +391,13 @@ class StorageFragment(
                 val storageStatsManager =
                     context.getSystemService(AppCompatActivity.STORAGE_STATS_SERVICE) as StorageStatsManager
                 val uuid = StorageManager.UUID_DEFAULT
-                totalStorageSpace = storageStatsManager.getTotalBytes(uuid)
-                freeStorageSpace = storageStatsManager.getFreeBytes(uuid)
+                // Match Android Settings: the usable partition and the free space without reclaimable cache.
+                val statTotal = storageStatsManager.getTotalBytes(uuid)
+                val dataStat = android.os.StatFs(android.os.Environment.getDataDirectory().absolutePath)
+                partitionTotal = dataStat.totalBytes
+                totalStorageSpace = partitionTotal
+                freeStorageSpace = dataStat.availableBytes
+                marketingTotal = statTotal
             } else {
                 volumeName = storageVolume.uuid!!.lowercase(Locale.US)
                 totalStorageSpace = file.totalSpace
@@ -398,7 +413,8 @@ class StorageFragment(
                         audioProgressbar,
                         documentsProgressbar,
                         archivesProgressbar,
-                        othersProgressbar
+                        othersProgressbar,
+                        appsProgressbar
                     ).forEach {
                         it.max = (totalStorageSpace / SIZE_DIVIDER).toInt()
                     }
@@ -406,10 +422,15 @@ class StorageFragment(
                     mainStorageUsageProgressbar.progress =
                         ((totalStorageSpace - freeStorageSpace) / SIZE_DIVIDER).toInt()
 
+                    usedBytes[volumeName] = totalStorageSpace - freeStorageSpace
                     mainStorageUsageProgressbar.beVisible()
                     freeSpaceValue.text = freeStorageSpace.formatSize()
-                    totalSpace.text =
-                        String.format(context.getString(R.string.total_storage), totalStorageSpace.formatSize())
+                    val totalText = if (marketingTotal > 0) {
+                        marketingTotal.formatSize() + " (" + totalStorageSpace.formatSize() + ")"
+                    } else {
+                        totalStorageSpace.formatSize()
+                    }
+                    totalSpace.text = String.format(context.getString(R.string.total_storage), totalText)
                     freeSpaceLabel.beVisible()
                     getSizes(volumeName)
                 }

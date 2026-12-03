@@ -325,4 +325,45 @@
             android:max="100"
             app:trackThickness="2dp" />
     </RelativeLayout>
+
+    <RelativeLayout
+        android:id="@+id/apps_holder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:paddingStart="@dimen/activity_margin"
+        android:paddingTop="@dimen/normal_margin"
+        android:paddingEnd="@dimen/activity_margin"
+        android:paddingBottom="@dimen/normal_margin"
+        app:layout_constraintTop_toBottomOf="@+id/others_holder">
+
+        <org.fossify.commons.views.MyTextView
+            android:id="@+id/apps_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_toStartOf="@+id/apps_size"
+            android:text="@string/apps_and_system"
+            android:textSize="@dimen/bigger_text_size" />
+
+        <org.fossify.commons.views.MyTextView
+            android:id="@+id/apps_size"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:alpha="0.7"
+            android:text="…"
+            android:textSize="@dimen/normal_text_size"
+            tools:text="20 GB" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/apps_progressbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@+id/apps_label"
+            android:layout_marginTop="@dimen/medium_margin"
+            android:layout_marginBottom="@dimen/medium_margin"
+            android:max="100"
+            app:trackThickness="2dp" />
+    </RelativeLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
