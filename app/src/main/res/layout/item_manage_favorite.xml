@@ -4,7 +4,9 @@
     android:id="@+id/manage_favorite_holder"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="@dimen/tiny_margin"
+    android:layout_marginStart="@dimen/small_margin"
+    android:layout_marginEnd="@dimen/small_margin"
+    android:layout_marginBottom="@dimen/small_margin"
     android:paddingStart="@dimen/activity_margin"
     android:paddingEnd="0dp">
 

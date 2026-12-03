@@ -62,7 +62,7 @@ class ManageFavoritesAdapter(
 
     private fun setupView(view: View, favorite: String, isSelected: Boolean) {
         ItemManageFavoriteBinding.bind(view).apply {
-            root.setupViewBackground(activity)
+            root.background = org.fossify.filemanager.activities.UiKit.cardState(activity)
             manageFavoriteTitle.apply {
                 text = favorite
                 setTextColor(activity.getProperTextColor())

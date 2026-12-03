@@ -46,6 +46,15 @@ object UiKit {
         setStroke(dp(ctx, 1), CARD_BORDER)
     }
 
+    /** Rounded card that turns violet when selected. */
+    fun cardState(ctx: Context): android.graphics.drawable.Drawable {
+        fun shape(fill: Int, stroke: Int) = card(ctx, 16, fill).apply { setStroke(dp(ctx, 1), stroke) }
+        return android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_selected), shape(0x667C5CFF, VIOLET))
+            addState(intArrayOf(), shape(CARD, CARD_BORDER))
+        }
+    }
+
     fun text(ctx: Context, s: String, sizeSp: Float, color: Int = TEXT, bold: Boolean = false) =
         TextView(ctx).apply {
             text = s

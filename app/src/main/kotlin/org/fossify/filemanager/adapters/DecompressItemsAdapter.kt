@@ -86,6 +86,7 @@ class DecompressItemsAdapter(activity: SimpleActivity, var listItems: MutableLis
     }
 
     private fun setupView(view: View, listItem: ListItem) {
+        view.background = org.fossify.filemanager.activities.UiKit.cardState(activity)
         ItemDecompressionListFileDirBinding.bind(view).apply {
             val fileName = listItem.name
             itemName.text = fileName

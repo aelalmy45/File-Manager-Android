@@ -9,6 +9,18 @@
 
     <style name="AppTheme" parent="AppTheme.Base">
         <item name="android:windowAnimationStyle">@style/ModernWindowAnimation</item>
+        <item name="shapeAppearanceSmallComponent">@style/ModernShapeSmall</item>
+        <item name="shapeAppearanceMediumComponent">@style/ModernShapeMedium</item>
+    </style>
+
+    <style name="ModernShapeSmall" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <style name="ModernShapeMedium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">22dp</item>
     </style>
 
 </resources>
