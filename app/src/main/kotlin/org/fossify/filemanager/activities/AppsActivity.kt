@@ -29,6 +29,7 @@ class AppsActivity : SimpleActivity() {
     private lateinit var content: LinearLayout
     private lateinit var summary: TextView
     private val sizeViews = HashMap<String, TextView>()
+    private var permissionCardView: LinearLayout? = null
 
     private data class AppEntry(val packageName: String, val label: String, val size: Long, var data: Long = 0L)
 
@@ -134,8 +135,11 @@ class AppsActivity : SimpleActivity() {
         val total = entries.sumOf { it.size + it.data }
         summary.text = getString(R.string.apps_summary, entries.size, UiKit.humanSize(total))
 
+        permissionCardView = null
         if (!withData) {
-            content.addView(permissionCard(), lp(top = 14))
+            val card = permissionCard()
+            permissionCardView = card
+            content.addView(card, lp(top = 14))
         }
 
         content.addView(UiKit.text(this, getString(R.string.apps_note), 12f, UiKit.MUTED), lp(top = 14))
@@ -147,6 +151,11 @@ class AppsActivity : SimpleActivity() {
 
     private fun updateSize(entry: AppEntry) {
         sizeViews[entry.packageName]?.text = sizeText(entry)
+        if (entry.data > 0L) {
+            // the permission is in place now, so the explanation is no longer needed
+            permissionCardView?.let { content.removeView(it) }
+            permissionCardView = null
+        }
     }
 
     private fun sizeText(entry: AppEntry): String {
