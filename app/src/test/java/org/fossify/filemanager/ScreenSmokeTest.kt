@@ -6,6 +6,7 @@ import org.fossify.filemanager.activities.DualPaneActivity
 import org.fossify.filemanager.activities.VaultActivity
 import org.fossify.filemanager.helpers.VaultStore
 import org.fossify.filemanager.viewers.PdfViewerActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,7 +51,9 @@ class ScreenSmokeTest {
         val intent = android.content.Intent()
         intent.putExtra(PdfViewerActivity.EXTRA_PATH, pdf.absolutePath)
         val controller = Robolectric.buildActivity(PdfViewerActivity::class.java, intent).setup()
-        assertFalse("pdf viewer closed itself instead of showing the file", controller.get().isFinishing)
+        val activity = controller.get()
+        assertFalse("pdf viewer closed itself instead of showing the file", activity.isFinishing)
+        layOut(activity)
         controller.pause().stop().destroy()
         pdf.delete()
     }
@@ -88,6 +91,116 @@ class ScreenSmokeTest {
         }
         controller.pause().stop().destroy()
     }
+
+    @Test
+    fun `a vault file lists, opens in its viewer and shows actions on long press`() {
+        val setup = Robolectric.buildActivity(VaultActivity::class.java).setup().get()
+        val store = VaultStore(File(setup.filesDir, "vault"))
+        val key = store.create("1234".toCharArray())
+        val png = File.createTempFile("vaultshot", ".png")
+        png.writeBytes(minimalPng())
+        assertTrue("the file never went into the vault", store.add(key, "vaultshot.png", "image/png", png.inputStream()) != null)
+        setup.finish()
+
+        val controller = Robolectric.buildActivity(VaultActivity::class.java).setup()
+        val activity = controller.get()
+        typePin(activity, "1234")
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        // lay the screen out the way the phone does before anything is tapped
+        layOut(activity)
+
+        val row = findRowFor(activity, "vaultshot.png")
+        assertTrue("the vault list never showed the file", row != null)
+
+        // long press must offer the file actions
+        assertTrue("the row did not take a long press", row!!.performLongClick())
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        assertTrue("long press on a vault file opened no actions", dialog != null && dialog.isShowing)
+
+        // a tap must hand the file to our own viewer instead of dying
+        row.performClick()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        val next = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        assertTrue("tapping a vault file started nothing", next != null)
+        assertEquals(
+            "a vault image should open in our image viewer",
+            org.fossify.filemanager.viewers.ImageViewerActivity::class.java.name,
+            next!!.component?.className
+        )
+        png.delete()
+    }
+
+    @Test
+    fun `the image viewer stays open on a real png file`() {
+        val png = File.createTempFile("shot", ".png")
+        png.writeBytes(minimalPng())
+        val intent = android.content.Intent()
+        intent.putExtra(PdfViewerActivity.EXTRA_PATH, png.absolutePath)
+        val controller = Robolectric.buildActivity(
+            org.fossify.filemanager.viewers.ImageViewerActivity::class.java, intent
+        ).setup()
+        val activity = controller.get()
+        assertFalse("the image viewer closed itself instead of showing the file", activity.isFinishing)
+        layOut(activity)
+        controller.pause().stop().destroy()
+        png.delete()
+    }
+
+    /** The layout pass the phone runs before it paints: this is where a bad view holder blows up. */
+    private fun layOut(activity: android.app.Activity) {
+        val root = activity.window.decorView
+        root.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, 1080, 1920)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
+    private fun typePin(activity: VaultActivity, pin: String) {
+        for (digit in pin) {
+            val key = findViewByText(activity.window.decorView) { it == digit.toString() }
+            assertTrue("no keypad key for $digit", key != null)
+            key!!.performClick()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        }
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
+
+    private fun findRowFor(activity: VaultActivity, fileName: String): android.view.View? {
+        val label = findViewByText(activity.window.decorView) { it == fileName } ?: return null
+        var view: android.view.View? = label
+        while (view != null) {
+            if (view.isClickable && view is android.widget.LinearLayout) {
+                return view
+            }
+            view = view.parent as? android.view.View
+        }
+        return null
+    }
+
+    private fun findViewByText(root: android.view.View, match: (String) -> Boolean): android.view.View? {
+        if (root is android.widget.TextView && match(root.text.toString())) {
+            return root
+        }
+        if (root is android.view.ViewGroup) {
+            for (i in 0 until root.childCount) {
+                val found = findViewByText(root.getChildAt(i), match)
+                if (found != null) {
+                    return found
+                }
+            }
+        }
+        return null
+    }
+
+    private fun minimalPng(): ByteArray =
+        android.util.Base64.decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAJUlEQVR42mP8z8Dwn4GBgYGJgYGBgYGBgYGBgYGBgYGBgQEAHxsD/w2pQKUAAAAASUVORK5CYII=",
+            android.util.Base64.DEFAULT
+        )
 
     /** A tiny but real one page PDF, enough for the viewer to be handed a document. */
     private fun minimalPdf(): ByteArray {
