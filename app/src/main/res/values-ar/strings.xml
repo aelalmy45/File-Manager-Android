@@ -205,4 +205,7 @@
     <string name="calculating_size">جاري الحساب...</string>
     <string name="vault_add_action">أضف إلى الخزنة</string>
     <string name="vault_add_folders_only">المجلدات مش بتتحفظ في الخزنة، اختار ملفات</string>
+    <string name="dual_pane_selected">%d محدد</string>
+    <string name="dual_pane_moved_count">اتنقل %1$d ملف لـ %2$s</string>
+    <string name="dual_pane_choose_this">اختار المجلد ده: %s</string>
 </resources>

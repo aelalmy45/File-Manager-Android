@@ -221,4 +221,7 @@
     <string name="calculating_size">Calculating...</string>
     <string name="vault_add_action">Add to vault</string>
     <string name="vault_add_folders_only">Folders cannot go into the vault, pick files instead</string>
+    <string name="dual_pane_selected">%d selected</string>
+    <string name="dual_pane_moved_count">Moved %1$d files to %2$s</string>
+    <string name="dual_pane_choose_this">Use this folder: %s</string>
 </resources>
