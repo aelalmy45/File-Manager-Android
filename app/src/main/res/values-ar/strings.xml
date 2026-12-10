@@ -224,4 +224,6 @@
     <string name="crash_log_share">مشاركة</string>
     <string name="crash_log_clear">مسح</string>
     <string name="crash_log_empty">مفيش أخطاء متسجلة</string>
+    <string name="vault_preparing">بنجهز الملف...</string>
+    <string name="vault_no_viewer">النوع ده مش بيتفتح جوه التطبيق. رجّعه لمكانه عشان تفتحه.</string>
 </resources>

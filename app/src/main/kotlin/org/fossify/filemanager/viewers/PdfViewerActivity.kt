@@ -1,6 +1,7 @@
 package org.fossify.filemanager.viewers
 
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -329,35 +330,14 @@ class PdfViewerActivity : SimpleActivity() {
         }
     }
 
-    private inner class PageHolder(val image: ZoomableImageView) : RecyclerView.ViewHolder(image) {
-        var boundPage = -1
-    }
 
-    private inner class PagesAdapter : RecyclerView.Adapter<PageHolder>() {
+    private inner class PagesAdapter : RecyclerView.Adapter<PdfPageHolder>() {
         override fun getItemCount() = pageCount
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PageHolder {
-            val container = FrameLayout(this@PdfViewerActivity).apply {
-                setPadding(ViewerChrome.dp(this@PdfViewerActivity, 10), ViewerChrome.dp(this@PdfViewerActivity, 10),
-                    ViewerChrome.dp(this@PdfViewerActivity, 10), ViewerChrome.dp(this@PdfViewerActivity, 10))
-            }
-            val image = ZoomableImageView(this@PdfViewerActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = ViewerChrome.dp(this@PdfViewerActivity, 10).toFloat()
-                }
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            }
-            container.addView(image)
-            container.layoutParams = RecyclerView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            return PageHolder(image)
-        }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PdfPageHolder =
+            newPdfPageHolder(this@PdfViewerActivity)
 
-        override fun onBindViewHolder(holder: PageHolder, position: Int) {
+        override fun onBindViewHolder(holder: PdfPageHolder, position: Int) {
             holder.boundPage = position
             val cached = pageCache.get(position)
             if (cached != null) {
@@ -382,7 +362,7 @@ class PdfViewerActivity : SimpleActivity() {
             }
         }
 
-        override fun onViewRecycled(holder: PageHolder) {
+        override fun onViewRecycled(holder: PdfPageHolder) {
             holder.boundPage = -1
             holder.image.setPageBitmap(null)
             super.onViewRecycled(holder)
@@ -409,4 +389,37 @@ class PdfViewerActivity : SimpleActivity() {
         }
         renderThread.shutdown()
     }
+}
+
+/**
+ * One page of the PDF: a padded frame with the page image inside it.
+ *
+ * The frame is the row, never the image. RecyclerView refuses to build a row whose view already
+ * sits inside another view, and it says so as "ViewHolder views must not be attached when
+ * created", which is the crash the phone showed whenever a PDF was opened.
+ */
+internal class PdfPageHolder(val row: FrameLayout, val image: ZoomableImageView) :
+    RecyclerView.ViewHolder(row) {
+    var boundPage = -1
+}
+
+internal fun newPdfPageHolder(context: Context): PdfPageHolder {
+    val inset = ViewerChrome.dp(context, 10)
+    val row = FrameLayout(context).apply {
+        setPadding(inset, inset, inset, inset)
+    }
+    val image = ZoomableImageView(context).apply {
+        background = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = inset.toFloat()
+        }
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        )
+    }
+    row.addView(image)
+    row.layoutParams = RecyclerView.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+    )
+    return PdfPageHolder(row, image)
 }

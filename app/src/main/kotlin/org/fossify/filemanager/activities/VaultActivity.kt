@@ -21,6 +21,7 @@ import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.helpers.ThemeKit
 import org.fossify.filemanager.helpers.VaultBiometrics
 import org.fossify.filemanager.helpers.VaultCrypto
+import org.fossify.filemanager.helpers.CrashLog
 import org.fossify.filemanager.helpers.PinBuffer
 import org.fossify.filemanager.helpers.RenamePlan
 import org.fossify.filemanager.helpers.VaultEntry
@@ -28,6 +29,7 @@ import org.fossify.filemanager.helpers.VaultStore
 import org.fossify.filemanager.viewers.ViewerRouter
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
 import javax.crypto.SecretKey
 
 /**
@@ -46,6 +48,8 @@ class VaultActivity : SimpleActivity() {
     private var firstPin = ""
     private var confirmingPin = false
     private var entries = listOf<VaultEntry>()
+    private var notice: TextView? = null
+    private val openThread = Executors.newSingleThreadExecutor()
 
     private val bio by lazy { VaultBiometrics(this) }
 
@@ -80,6 +84,7 @@ class VaultActivity : SimpleActivity() {
     }
 
     override fun onDestroy() {
+        openThread.shutdown()
         clearPreviewCache()
         super.onDestroy()
     }
@@ -543,25 +548,76 @@ class VaultActivity : SimpleActivity() {
 
     private fun extension(name: String) = name.substringAfterLast('.', "").lowercase(Locale.US)
 
+    /**
+     * Opening a vault file must never close the app. The file is decrypted off the main thread,
+     * because a big file used to freeze the screen, and anything that goes wrong ends up as a
+     * sentence on the screen instead of an exception nobody sees.
+     */
     private fun openEntry(entry: VaultEntry) {
         val key = dataKey ?: return
-        val temp = decryptToTemp(key, entry)
-        if (temp == null) {
-            toast(R.string.vault_open_failed)
-            return
-        }
+        showNotice(getString(R.string.vault_preparing))
+        openThread.execute {
+            val temp = try {
+                decryptToTemp(key, entry)
+            } catch (t: Throwable) {
+                CrashLog.record(this, "vault decrypt", t)
+                null
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    return@runOnUiThread
+                }
+                if (temp == null) {
+                    showNotice(getString(R.string.vault_open_failed))
+                    return@runOnUiThread
+                }
 
-        val opened = try {
-            ViewerRouter.open(this, temp.absolutePath)
-        } catch (e: Exception) {
-            false
-        }
+                val opened = try {
+                    ViewerRouter.open(this, temp.absolutePath)
+                } catch (t: Throwable) {
+                    CrashLog.record(this, "vault open", t)
+                    false
+                }
 
-        if (!opened) {
-            toast(R.string.vault_open_failed)
-            temp.delete()
+                if (opened) {
+                    hideNotice()
+                } else {
+                    temp.delete()
+                    showNotice(getString(R.string.vault_no_viewer))
+                }
+            }
         }
     }
+
+    /** A line above the list that says what just happened, so nothing fails silently. */
+    private fun showNotice(message: String) {
+        val label = notice ?: UiKit.text(this, message, 12.5f, UiKit.TEXT).apply {
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(UiKit.CARD)
+                setStroke(dp(1), UiKit.CARD_BORDER)
+            }
+            setTextIsSelectable(false)
+        }
+        notice = label
+        label.text = message
+        if (label.parent == null) {
+            body.addView(label, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) })
+        }
+        label.visibility = View.VISIBLE
+        label.removeCallbacks(hideNoticeRunnable)
+        label.postDelayed(hideNoticeRunnable, 6000)
+    }
+
+    private fun hideNotice() {
+        notice?.removeCallbacks(hideNoticeRunnable)
+        notice?.visibility = View.GONE
+    }
+
+    private val hideNoticeRunnable = Runnable { notice?.visibility = View.GONE }
 
     /** Decrypts into the app's own cache so nothing appears in the gallery or the file manager. */
     private fun decryptToTemp(key: SecretKey, entry: VaultEntry): File? {

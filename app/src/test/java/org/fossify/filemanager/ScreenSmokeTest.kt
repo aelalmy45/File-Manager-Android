@@ -159,6 +159,62 @@ class ScreenSmokeTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
     }
 
+    @Test
+    fun `tapping an apk inside the vault says why instead of dropping the app`() {
+        val setup = Robolectric.buildActivity(VaultActivity::class.java).setup().get()
+        val store = VaultStore(File(setup.filesDir, "vault"))
+        val key = store.create("1234".toCharArray())
+        val apk = File.createTempFile("installer", ".apk")
+        apk.writeBytes(ByteArray(4096) { (it % 251).toByte() })
+        assertTrue(
+            "the apk never went into the vault",
+            store.add(key, "installer.apk", "application/vnd.android.package-archive", apk.inputStream()) != null
+        )
+        setup.finish()
+
+        val controller = Robolectric.buildActivity(VaultActivity::class.java).setup()
+        val activity = controller.get()
+        typePin(activity, "1234")
+        layOut(activity)
+
+        val row = findRowFor(activity, "installer.apk")
+        assertTrue("the vault list never showed the apk", row != null)
+        row!!.performClick()
+
+        // the file is decrypted off the main thread, so give it a moment to answer
+        val expected = activity.getString(R.string.vault_no_viewer)
+        var said = false
+        repeat(40) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            if (findViewByText(activity.window.decorView) { it == expected } != null) {
+                said = true
+            }
+            if (!said) {
+                Thread.sleep(50)
+            }
+        }
+
+        assertFalse("the vault closed itself when an apk was tapped", activity.isFinishing)
+        assertTrue(
+            "tapping an apk started another screen",
+            org.robolectric.Shadows.shadowOf(activity).nextStartedActivity == null
+        )
+        assertTrue("nothing on screen said why the apk cannot be opened", said)
+        apk.delete()
+    }
+
+    @Test
+    fun `a pdf page row is never handed to the list already attached`() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val holder = org.fossify.filemanager.viewers.newPdfPageHolder(context)
+        assertTrue(
+            "RecyclerView throws when a row view already has a parent",
+            holder.itemView.parent == null
+        )
+        assertEquals("a page row holds exactly the page image", 1, (holder.itemView as android.view.ViewGroup).childCount)
+        assertTrue("the page image belongs inside the row", holder.image.parent === holder.itemView)
+    }
+
     private fun typePin(activity: VaultActivity, pin: String) {
         for (digit in pin) {
             val key = findViewByText(activity.window.decorView) { it == digit.toString() }
@@ -166,7 +222,8 @@ class ScreenSmokeTest {
             key!!.performClick()
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
         }
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        // the vault waits a moment after the last digit before it tries the pin
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(500, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 
     private fun findRowFor(activity: VaultActivity, fileName: String): android.view.View? {
