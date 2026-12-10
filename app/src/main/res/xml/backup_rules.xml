@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The vault stays on this phone only: its files are never written to a cloud backup. -->
+<full-backup-content>
+    <exclude domain="file" path="vault/" />
+</full-backup-content>

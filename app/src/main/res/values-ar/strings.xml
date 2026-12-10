@@ -187,4 +187,11 @@
     <string name="vault_delete_title">مسح من الخزنة</string>
     <string name="vault_delete_message">تمسح \"%s\" من الخزنة؟ مفيش رجوع بعد كده.</string>
     <string name="vault_open_failed">مقدرناش نفتح الملف</string>
+    <string name="dual_pane_title">النافذتين</string>
+    <string name="dual_pane_hint">اسحب من نافذة للتانية عشان تنقل، واضغط مطول على الملف عشان تسحبه.</string>
+    <string name="dual_pane_drop_here">سيّب هنا</string>
+    <string name="dual_pane_count">%1$d عنصر · %2$s</string>
+    <string name="dual_pane_moved">اتنقل %1$s لـ %2$s</string>
+    <string name="dual_pane_move_failed">مقدرناش ننقل %s</string>
+    <string name="dual_pane_folder">مجلد</string>
 </resources>

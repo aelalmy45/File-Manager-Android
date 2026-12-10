@@ -203,4 +203,11 @@
     <string name="vault_delete_title">Delete from vault</string>
     <string name="vault_delete_message">Delete "%s" from the vault? This cannot be undone.</string>
     <string name="vault_open_failed">Could not open this file</string>
+    <string name="dual_pane_title">Two panes</string>
+    <string name="dual_pane_hint">Drag from one pane to the other to move a file, long press a file to drag it.</string>
+    <string name="dual_pane_drop_here">Drop here</string>
+    <string name="dual_pane_count">%1$d items · %2$s</string>
+    <string name="dual_pane_moved">Moved %1$s to %2$s</string>
+    <string name="dual_pane_move_failed">Could not move %s</string>
+    <string name="dual_pane_folder">Folder</string>
 </resources>
