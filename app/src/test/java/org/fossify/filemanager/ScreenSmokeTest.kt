@@ -69,6 +69,26 @@ class ScreenSmokeTest {
         controller.pause().stop().destroy()
     }
 
+    @Test
+    fun `the main screen opens and lays out the file list`() {
+        val controller = Robolectric.buildActivity(org.fossify.filemanager.activities.MainActivity::class.java).setup()
+        val activity = controller.get()
+        assertFalse("the main screen closed itself", activity.isFinishing)
+
+        // lay the list out by hand: this is what runs the adapter's view creation on the phone
+        val list = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(
+            org.fossify.filemanager.R.id.items_list
+        )
+        if (list != null) {
+            list.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.EXACTLY)
+            )
+            list.layout(0, 0, 1080, 1920)
+        }
+        controller.pause().stop().destroy()
+    }
+
     /** A tiny but real one page PDF, enough for the viewer to be handed a document. */
     private fun minimalPdf(): ByteArray {
         val objects = listOf(
