@@ -18,6 +18,8 @@ import org.fossify.commons.extensions.toast
 import org.fossify.filemanager.R
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.helpers.ThemeKit
+import org.fossify.filemanager.helpers.VaultBiometrics
+import org.fossify.filemanager.helpers.VaultCrypto
 import org.fossify.filemanager.helpers.VaultEntry
 import org.fossify.filemanager.helpers.VaultStore
 import org.fossify.filemanager.viewers.ViewerRouter
@@ -41,6 +43,8 @@ class VaultActivity : SimpleActivity() {
     private var firstPin = ""
     private var confirmingPin = false
     private var entries = listOf<VaultEntry>()
+
+    private val bio by lazy { VaultBiometrics(this) }
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNullOrEmpty()) {
@@ -214,7 +218,7 @@ class VaultActivity : SimpleActivity() {
             listOf("1", "2", "3"),
             listOf("4", "5", "6"),
             listOf("7", "8", "9"),
-            listOf(BACKSPACE, "0", "")
+            listOf(BACKSPACE, "0", if (bio.isAvailable() && bio.isEnabled()) BIOMETRIC else "")
         )
         for (keys in rows) {
             val row = LinearLayout(this).apply {
@@ -236,6 +240,17 @@ class VaultActivity : SimpleActivity() {
     private fun keypadKey(key: String): View {
         if (key.isEmpty()) {
             return View(this)
+        }
+
+        if (key == BIOMETRIC) {
+            return TextView(this).apply {
+                text = getString(R.string.vault_biometric)
+                gravity = Gravity.CENTER
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextColor(UiKit.TEAL)
+                isClickable = true
+                setOnClickListener { unlockWithBiometrics() }
+            }
         }
 
         if (key == BACKSPACE) {
@@ -314,6 +329,7 @@ class VaultActivity : SimpleActivity() {
                 pinInput = StringBuilder()
                 toast(R.string.vault_created)
                 renderOpen()
+                offerBiometricSetup()
             } else {
                 confirmingPin = false
                 firstPin = ""
@@ -343,6 +359,7 @@ class VaultActivity : SimpleActivity() {
         dataKey = key
         pinInput = StringBuilder()
         renderOpen()
+        offerBiometricSetup()
     }
 
     // ---------------------------------------------------------------- open
@@ -407,6 +424,26 @@ class VaultActivity : SimpleActivity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ))
             }
+        }
+
+        if (bio.isAvailable()) {
+            val toggleText = if (bio.isEnabled()) R.string.vault_biometric_disable else R.string.vault_biometric_enable
+            body.addView(
+                UiKit.text(this, getString(toggleText), 13f, UiKit.TEAL).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(18), 0, 0)
+                    isClickable = true
+                    setOnClickListener {
+                        if (bio.isEnabled()) {
+                            bio.disable()
+                            toast(R.string.vault_biometric_disabled)
+                            renderOpen()
+                        } else {
+                            enableBiometrics()
+                        }
+                    }
+                }
+            )
         }
 
         body.addView(
@@ -696,7 +733,50 @@ class VaultActivity : SimpleActivity() {
         ) { }
     }
 
+    private fun unlockWithBiometrics() {
+        bio.unlock(this) { dataKeyBytes ->
+            if (dataKeyBytes == null) {
+                toast(R.string.vault_biometric_failed)
+                return@unlock
+            }
+
+            dataKey = VaultCrypto.toKey(dataKeyBytes)
+            pinInput = StringBuilder()
+            renderOpen()
+        }
+    }
+
+    /** Offers fingerprint unlock once the vault is open, only on a phone that can really do it. */
+    private fun offerBiometricSetup() {
+        if (!bio.isAvailable() || bio.isEnabled()) {
+            return
+        }
+
+        org.fossify.commons.dialogs.ConfirmationDialog(
+            this,
+            getString(R.string.vault_biometric_ask_body),
+            R.string.vault_biometric_ask_title,
+            R.string.yes,
+            R.string.no
+        ) {
+            enableBiometrics()
+        }
+    }
+
+    private fun enableBiometrics() {
+        val key = dataKey ?: return
+        bio.enroll(this, key.encoded) { ok ->
+            runOnUiThread {
+                toast(if (ok) R.string.vault_biometric_enabled else R.string.vault_biometric_failed)
+                if (ok) {
+                    renderOpen()
+                }
+            }
+        }
+    }
+
     private companion object {
         const val BACKSPACE = "back"
+        const val BIOMETRIC = "bio"
     }
 }

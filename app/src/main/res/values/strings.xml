@@ -210,4 +210,12 @@
     <string name="dual_pane_moved">Moved %1$s to %2$s</string>
     <string name="dual_pane_move_failed">Could not move %s</string>
     <string name="dual_pane_folder">Folder</string>
+    <string name="vault_biometric">Fingerprint</string>
+    <string name="vault_biometric_enable">Turn on fingerprint unlock</string>
+    <string name="vault_biometric_disable">Turn off fingerprint unlock</string>
+    <string name="vault_biometric_failed">Fingerprint did not work, use the PIN</string>
+    <string name="vault_biometric_enabled">Fingerprint unlock is on</string>
+    <string name="vault_biometric_disabled">Fingerprint unlock is off</string>
+    <string name="vault_biometric_ask_title">Fingerprint unlock</string>
+    <string name="vault_biometric_ask_body">Open the vault with your fingerprint as well as the PIN? The PIN stays and always works.</string>
 </resources>

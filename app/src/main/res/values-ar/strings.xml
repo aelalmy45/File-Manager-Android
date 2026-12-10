@@ -194,4 +194,12 @@
     <string name="dual_pane_moved">اتنقل %1$s لـ %2$s</string>
     <string name="dual_pane_move_failed">مقدرناش ننقل %s</string>
     <string name="dual_pane_folder">مجلد</string>
+    <string name="vault_biometric">بصمة</string>
+    <string name="vault_biometric_enable">فعّل فتح الخزنة بالبصمة</string>
+    <string name="vault_biometric_disable">اقفل فتح الخزنة بالبصمة</string>
+    <string name="vault_biometric_failed">البصمة مجابتش نتيجة، استخدم الرقم</string>
+    <string name="vault_biometric_enabled">فتح الخزنة بالبصمة اتفعّل</string>
+    <string name="vault_biometric_disabled">فتح الخزنة بالبصمة اتقفل</string>
+    <string name="vault_biometric_ask_title">فتح بالبصمة</string>
+    <string name="vault_biometric_ask_body">تحب تفتح الخزنة بالبصمة كمان مع الرقم؟ الرقم هيفضل شغال دايماً.</string>
 </resources>
