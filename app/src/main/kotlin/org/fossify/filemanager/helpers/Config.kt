@@ -9,6 +9,10 @@ import java.util.Locale
 
 class Config(context: Context) : BaseConfig(context) {
     companion object {
+        const val SHAPE_SQUARE = 0
+        const val SHAPE_ROUNDED = 1
+        const val SHAPE_CIRCLE = 2
+
         fun newInstance(context: Context) = Config(context)
     }
 
@@ -121,6 +125,31 @@ class Config(context: Context) : BaseConfig(context) {
     var wasStorageAnalysisTabAdded: Boolean
         get() = prefs.getBoolean(WAS_STORAGE_ANALYSIS_TAB_ADDED, false)
         set(wasStorageAnalysisTabAdded) = prefs.edit().putBoolean(WAS_STORAGE_ANALYSIS_TAB_ADDED, wasStorageAnalysisTabAdded).apply()
+
+    /** 0 square, 1 rounded, 2 circle. Applies to file and folder icons. */
+    var iconShape: Int
+        get() = prefs.getInt(ICON_SHAPE, SHAPE_ROUNDED)
+        set(value) = prefs.edit().putInt(ICON_SHAPE, value).apply()
+
+    /** Corner radius of the cards, in dp. */
+    var cornerRadius: Int
+        get() = prefs.getInt(CORNER_RADIUS, 16)
+        set(value) = prefs.edit().putInt(CORNER_RADIUS, value).apply()
+
+    /** True black instead of the dark navy, for AMOLED screens. */
+    var trueBlack: Boolean
+        get() = prefs.getBoolean(TRUE_BLACK, false)
+        set(value) = prefs.edit().putBoolean(TRUE_BLACK, value).apply()
+
+    /** Take the accent color from the wallpaper instead of the picked one. */
+    var themeFromWallpaper: Boolean
+        get() = prefs.getBoolean(THEME_FROM_WALLPAPER, false)
+        set(value) = prefs.edit().putBoolean(THEME_FROM_WALLPAPER, value).apply()
+
+    /** The color pulled out of the wallpaper, remembered so the screens do not resample it. */
+    var wallpaperPrimaryColor: Int
+        get() = prefs.getInt(WALLPAPER_PRIMARY_COLOR, 0)
+        set(value) = prefs.edit().putInt(WALLPAPER_PRIMARY_COLOR, value).apply()
 
     /** Files modified at or before this moment stay out of Recents until they are touched again. */
     var recentsClearedAt: Long
