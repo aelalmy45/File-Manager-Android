@@ -641,27 +641,164 @@ class VaultActivity : SimpleActivity() {
 
     // ---------------------------------------------------------------- vault file actions
 
+    /**
+     * The action sheet from the approved mockup: a rounded sheet from the bottom, the file at the
+     * top, one row per action with its icon, and delete alone in red at the end.
+     */
     private fun showEntryActions(entry: VaultEntry) {
-        val labels = arrayOf(
-            getString(R.string.vault_action_restore),
-            getString(R.string.vault_action_restore_to),
-            getString(R.string.vault_action_share),
-            getString(R.string.vault_action_info),
-            getString(R.string.vault_action_delete)
-        )
-        android.app.AlertDialog.Builder(this)
-            .setTitle(entry.name)
-            .setItems(labels) { dialog, which ->
-                dialog.dismiss()
-                when (which) {
-                    0 -> restoreToOriginal(entry)
-                    1 -> chooseRestoreFolder(entry)
-                    2 -> shareEntry(entry)
-                    3 -> showEntryInfo(entry)
-                    else -> confirmRemove(entry)
-                }
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadii = floatArrayOf(
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    0f, 0f, 0f, 0f
+                )
+                setColor(UiKit.CARD)
+                setStroke(dp(1), UiKit.CARD_BORDER)
             }
-            .show()
+            setPadding(0, dp(14), 0, dp(26))
+        }
+
+        val handle = View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(3).toFloat()
+                setColor(0xFF3A4166.toInt())
+            }
+        }
+        sheet.addView(handle, LinearLayout.LayoutParams(dp(46), dp(5)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(16)
+        })
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), 0, dp(24), dp(16))
+        }
+        val tile = ImageView(this).apply {
+            setImageResource(iconFor(entry.name))
+            setColorFilter(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(colorFor(entry.name))
+            }
+            setPadding(dp(13), dp(13), dp(13), dp(13))
+        }
+        head.addView(tile, LinearLayout.LayoutParams(dp(52), dp(52)))
+
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), 0, 0, 0)
+        }
+        texts.addView(UiKit.text(this, entry.name, 18f, UiKit.TEXT, true))
+        texts.addView(UiKit.text(this, savedOnText(entry), 13f, UiKit.MUTED).apply {
+            setPadding(0, dp(4), 0, 0)
+        })
+        head.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        sheet.addView(head, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
+
+        sheet.addView(divider())
+
+        sheet.addView(actionRow(R.drawable.ic_vault_open, R.string.vault_action_open, false) {
+            dialog.dismiss()
+            openEntry(entry)
+        })
+        sheet.addView(actionRow(R.drawable.ic_vault_restore, R.string.vault_action_restore, false) {
+            dialog.dismiss()
+            restoreToOriginal(entry)
+        })
+        sheet.addView(actionRow(R.drawable.ic_vault_folder, R.string.vault_action_restore_to, false) {
+            dialog.dismiss()
+            chooseRestoreFolder(entry)
+        })
+        sheet.addView(actionRow(R.drawable.ic_viewer_share, R.string.vault_action_share, false) {
+            dialog.dismiss()
+            shareEntry(entry)
+        })
+        sheet.addView(actionRow(R.drawable.ic_viewer_info, R.string.vault_action_info, false) {
+            dialog.dismiss()
+            showEntryInfo(entry)
+        })
+
+        val band = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF0F1322.toInt())
+        }
+        band.addView(divider())
+        band.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)))
+        band.addView(divider())
+        sheet.addView(band, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = dp(10)
+            bottomMargin = dp(10)
+        })
+
+        sheet.addView(actionRow(R.drawable.ic_viewer_delete, R.string.vault_action_delete, true) {
+            dialog.dismiss()
+            confirmRemove(entry)
+        })
+
+        sheet.addView(
+            UiKit.text(this, getString(R.string.vault_delete_note), 12f, 0xFF6C7396.toInt()).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(16), dp(20), 0)
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+
+        dialog.setContentView(sheet)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.62f)
+        }
+        dialog.show()
+    }
+
+    private fun divider(): View {
+        val line = View(this)
+        line.setBackgroundColor(UiKit.CARD_BORDER)
+        line.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        return line
+    }
+
+    private fun actionRow(iconRes: Int, labelRes: Int, danger: Boolean, onClick: () -> Unit): View {
+        val color = if (danger) UiKit.RED else UiKit.TEXT
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(26), 0, dp(26), 0)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val icon = ImageView(this).apply {
+            setImageResource(iconRes)
+            setColorFilter(color)
+        }
+        row.addView(icon, LinearLayout.LayoutParams(dp(23), dp(23)))
+        row.addView(UiKit.text(this, getString(labelRes), 16.5f, color).apply {
+            setPadding(dp(16), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(58))
+        return row
+    }
+
+    private fun savedOnText(entry: VaultEntry): String {
+        val date = java.text.SimpleDateFormat("d MMMM", Locale.getDefault()).format(java.util.Date(entry.addedAt))
+        return getString(
+            R.string.vault_saved_on,
+            UiKit.humanSize(entry.size),
+            PinBuffer.localize(date, PinBuffer.isArabic())
+        )
     }
 
     private fun restoreToOriginal(entry: VaultEntry) {

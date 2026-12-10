@@ -242,4 +242,8 @@
     <string name="crash_log_empty">No errors recorded</string>
     <string name="vault_preparing">Opening the file...</string>
     <string name="vault_no_viewer">This file type cannot be opened inside the app. Restore it to open it.</string>
+    <string name="crash_log_cleared">Log cleared</string>
+    <string name="vault_action_open">Open the file</string>
+    <string name="vault_saved_on">%1$s · saved in the vault %2$s</string>
+    <string name="vault_delete_note">The file is deleted for good and cannot be brought back</string>
 </resources>

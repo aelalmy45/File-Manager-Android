@@ -209,10 +209,10 @@
     <string name="dual_pane_moved_count">اتنقل %1$d ملف لـ %2$s</string>
     <string name="dual_pane_choose_this">اختار المجلد ده: %s</string>
     <string name="vault_action_restore">رجّعه لمكانه الأصلي</string>
-    <string name="vault_action_restore_to">رجّعه لمجلد أختاره</string>
+    <string name="vault_action_restore_to">رجّعه لمجلد تاني</string>
     <string name="vault_action_share">مشاركة</string>
     <string name="vault_action_info">معلومات الملف</string>
-    <string name="vault_action_delete">امسحه من الخزنة</string>
+    <string name="vault_action_delete">حذف من الخزنة</string>
     <string name="vault_restore_here">رجّعه هنا: %s</string>
     <string name="vault_restored">اترجّع في %s</string>
     <string name="vault_restore_failed">مقدرناش نرجّع الملف ده</string>
@@ -226,4 +226,8 @@
     <string name="crash_log_empty">مفيش أخطاء متسجلة</string>
     <string name="vault_preparing">بنجهز الملف...</string>
     <string name="vault_no_viewer">النوع ده مش بيتفتح جوه التطبيق. رجّعه لمكانه عشان تفتحه.</string>
+    <string name="crash_log_cleared">اتمسح السجل</string>
+    <string name="vault_action_open">فتح الملف</string>
+    <string name="vault_saved_on">%1$s · اتحفظ في الخزنة %2$s</string>
+    <string name="vault_delete_note">الملف هيتحذف نهائي ومش هينفع نرجّعه</string>
 </resources>

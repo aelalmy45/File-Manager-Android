@@ -116,8 +116,19 @@ class ScreenSmokeTest {
         // long press must offer the file actions
         assertTrue("the row did not take a long press", row!!.performLongClick())
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
-        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        val dialog = org.robolectric.shadows.ShadowDialog.getLatestDialog()
         assertTrue("long press on a vault file opened no actions", dialog != null && dialog.isShowing)
+        val sheetView = dialog.window!!.decorView
+        assertTrue(
+            "the action sheet has no open row",
+            findViewByText(sheetView) { it == activity.getString(R.string.vault_action_open) } != null
+        )
+        assertTrue(
+            "the action sheet has no delete row",
+            findViewByText(sheetView) { it == activity.getString(R.string.vault_action_delete) } != null
+        )
+        dialog.dismiss()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
 
         // a tap must hand the file to our own viewer instead of dying
         row.performClick()
@@ -201,6 +212,27 @@ class ScreenSmokeTest {
         )
         assertTrue("nothing on screen said why the apk cannot be opened", said)
         apk.delete()
+    }
+
+    @Test
+    fun `clearing the crash log really empties it`() {
+        val activity = Robolectric.buildActivity(
+            org.fossify.filemanager.activities.MainActivity::class.java
+        ).setup().get()
+        val log = org.fossify.filemanager.helpers.CrashLog
+        log.write(activity, Thread.currentThread(), RuntimeException("a crash for the test"))
+        assertTrue("the log was never written", log.read(activity).isNotEmpty())
+
+        activity.onOptionsItemSelected(org.robolectric.fakes.RoboMenuItem(R.id.crash_log))
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        assertTrue("the log screen never opened", dialog != null && dialog.isShowing)
+
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        assertTrue("the log stayed after pressing the clear button", log.read(activity).isEmpty())
+        // and it stays empty when the screen is opened again
+        assertTrue("the log came back when the screen was opened again", log.read(activity).isEmpty())
     }
 
     @Test
