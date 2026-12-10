@@ -13,6 +13,8 @@ import org.fossify.commons.extensions.toast
 import org.fossify.commons.helpers.PERMISSION_WRITE_STORAGE
 import org.fossify.commons.helpers.isRPlus
 import org.fossify.filemanager.R
+import org.fossify.filemanager.extensions.config
+import org.fossify.filemanager.helpers.ThemeKit
 
 open class SimpleActivity : BaseSimpleActivity() {
     override fun getAppIconIDs() = arrayListOf(
@@ -51,6 +53,29 @@ open class SimpleActivity : BaseSimpleActivity() {
         isAskingPermissions = false
         if (requestCode == MANAGE_STORAGE_RC && isRPlus()) {
             actionOnPermission?.invoke(Environment.isExternalStorageManager())
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyCustomBackground()
+    }
+
+    /**
+     * Paints the customization screen's background choice behind every screen of the app. The
+     * content frame is made transparent so the gradient (or true black) shows through the lists.
+     */
+    fun applyCustomBackground() {
+        try {
+            val config = config
+            window.decorView.background = ThemeKit.background(config)
+            window.statusBarColor = ThemeKit.backgroundTop(config)
+            window.navigationBarColor = ThemeKit.backgroundBottom(config)
+            findViewById<android.view.View>(android.R.id.content)?.setBackgroundColor(
+                android.graphics.Color.TRANSPARENT
+            )
+        } catch (e: Exception) {
+            // never take a screen down because a color could not be applied
         }
     }
 

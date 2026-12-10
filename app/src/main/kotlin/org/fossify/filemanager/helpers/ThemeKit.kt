@@ -32,6 +32,31 @@ object ThemeKit {
 
     fun cardRadius(config: Config): Int = config.cornerRadius.coerceIn(0, 28)
 
+    /** Radius in dp for thumbnails; a circle gets a radius larger than any thumbnail. */
+    fun thumbnailRadius(config: Config): Int =
+        if (config.iconShape == Config.SHAPE_CIRCLE) 400 else cardRadius(config).coerceAtLeast(6)
+
+    /**
+     * A transparent shape used as an icon mask. The view clips its content to this outline, so a
+     * photo thumbnail or a file icon is cut to the chosen shape without touching the image itself.
+     * Returns null for square icons, which need no clipping.
+     */
+    fun iconMask(context: Context): GradientDrawable? {
+        val config = context.config
+        if (config.iconShape == Config.SHAPE_SQUARE) {
+            return null
+        }
+
+        val drawable = GradientDrawable()
+        if (config.iconShape == Config.SHAPE_CIRCLE) {
+            drawable.shape = GradientDrawable.OVAL
+        } else {
+            drawable.cornerRadius = context.resources.displayMetrics.density * cardRadius(config).coerceAtLeast(6)
+        }
+        drawable.setColor(Color.TRANSPARENT)
+        return drawable
+    }
+
     /** The accent color: the wallpaper color when that is on, otherwise the app's own. */
     fun accent(context: Context, fallback: Int): Int {
         val config = context.config

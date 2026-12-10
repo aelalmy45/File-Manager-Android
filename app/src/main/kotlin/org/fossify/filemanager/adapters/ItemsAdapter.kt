@@ -114,6 +114,7 @@ import org.fossify.filemanager.helpers.Archives
 import org.fossify.filemanager.helpers.FolderSizes
 import org.fossify.filemanager.helpers.RenamePlan
 import org.fossify.filemanager.helpers.TermuxLauncher
+import org.fossify.filemanager.helpers.ThemeKit
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_OTHER
@@ -160,7 +161,12 @@ class ItemsAdapter(
         RequestOptions()
             .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
             .format(DecodeFormat.PREFER_RGB_565)
-            .transform(CenterCrop(), RoundedCorners(10))
+            .transform(
+                CenterCrop(),
+                RoundedCorners(
+                    (activity.resources.displayMetrics.density * ThemeKit.thumbnailRadius(config)).toInt()
+                )
+            )
     }
     private val thumbnailTransition by lazy { DrawableTransitionOptions.withCrossFade() }
     private val apkIcons = LruCache<String, Drawable>(40)
@@ -1225,15 +1231,18 @@ class ItemsAdapter(
     }
 
     private fun modernCardBackground(): android.graphics.drawable.Drawable {
-        val r = activity.resources.displayMetrics.density * 16f
+        val r = activity.resources.displayMetrics.density * ThemeKit.cardRadius(config).toFloat()
+        val cardFill = if (config.trueBlack) 0xFF0B0B0B.toInt() else 0xFF171B2E.toInt()
+        val cardStroke = if (config.trueBlack) 0xFF1C1C1C.toInt() else 0xFF232946.toInt()
+        val accent = ThemeKit.accent(activity, 0xFF7C5CFF.toInt())
         fun shape(fill: Int, stroke: Int) = android.graphics.drawable.GradientDrawable().apply {
             setColor(fill)
             cornerRadius = r
             setStroke((activity.resources.displayMetrics.density).toInt().coerceAtLeast(1), stroke)
         }
         return android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_selected), shape(0x667C5CFF, 0xFF7C5CFF.toInt()))
-            addState(intArrayOf(), shape(0xFF171B2E.toInt(), 0xFF232946.toInt()))
+            addState(intArrayOf(android.R.attr.state_selected), shape((accent and 0x00FFFFFF) or 0x66000000, accent))
+            addState(intArrayOf(), shape(cardFill, cardStroke))
         }
     }
 
@@ -1245,8 +1254,11 @@ class ItemsAdapter(
         }
     }
 
+    private val iconMask by lazy { ThemeKit.iconMask(activity) }
+
     private fun setupView(binding: ItemViewBinding, listItem: ListItem) {
         val isSelected = selectedKeys.contains(listItem.path.hashCode())
+        applyIconShape(binding.itemIcon)
         binding.apply {
             if (listItem.isSectionTitle) {
                 itemIcon?.setImageDrawable(folderDrawable)
@@ -1332,6 +1344,24 @@ class ItemsAdapter(
                     }
                 }
             }
+        }
+    }
+
+    /** Cuts an icon or a photo thumbnail to the shape chosen in the customization screen. */
+    private fun applyIconShape(icon: ImageView?) {
+        icon ?: return
+        val mask = iconMask
+        if (mask == null) {
+            if (icon.clipToOutline) {
+                icon.background = null
+                icon.clipToOutline = false
+            }
+            return
+        }
+
+        if (!icon.clipToOutline) {
+            icon.background = mask
+            icon.clipToOutline = true
         }
     }
 
