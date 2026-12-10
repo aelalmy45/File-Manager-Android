@@ -197,6 +197,7 @@ class MainActivity : SimpleActivity() {
 
         binding.mainMenu.requireToolbar().menu.apply {
             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
+            findItem(R.id.clear_recents).isVisible = currentFragment is RecentsFragment
             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
 
             findItem(R.id.add_favorite).isVisible = currentFragment is ItemsFragment && !favorites.contains(currentFragment.currentPath)
@@ -252,6 +253,7 @@ class MainActivity : SimpleActivity() {
                     R.id.stop_showing_hidden -> tryToggleTemporarilyShowHidden()
                     R.id.column_count -> changeColumnCount()
                     R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
+                    R.id.clear_recents -> clearRecents()
                     R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
                     R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
                     R.id.recycle_bin -> startActivity(Intent(this@MainActivity, RecycleBinActivity::class.java))
@@ -285,6 +287,18 @@ class MainActivity : SimpleActivity() {
 
 
     /** Termux keeps its home in its own private data, so without root only the shared part is reachable. */
+    private fun clearRecents() {
+        ConfirmationDialog(
+            activity = this,
+            message = getString(R.string.clear_recents_confirmation),
+            positive = R.string.ok,
+            negative = R.string.cancel,
+            dialogTitle = getString(R.string.clear_recents)
+        ) {
+            (getCurrentFragment() as? RecentsFragment)?.clearRecents()
+        }
+    }
+
     private fun openTermuxHome() {
         val termuxHome = "/data/data/com.termux/files/home"
         if (File(termuxHome).canRead()) {

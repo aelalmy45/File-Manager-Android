@@ -18,6 +18,7 @@ import org.fossify.filemanager.helpers.OPEN_AS_DEFAULT
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
 import org.fossify.filemanager.helpers.OPEN_AS_TEXT
 import org.fossify.filemanager.helpers.OPEN_AS_VIDEO
+import org.fossify.filemanager.viewers.ViewerRouter
 import java.io.File
 
 fun Activity.sharePaths(paths: ArrayList<String>) {
@@ -25,6 +26,13 @@ fun Activity.sharePaths(paths: ArrayList<String>) {
 }
 
 fun Activity.tryOpenPathIntent(path: String, forceChooser: Boolean, openAsType: Int = OPEN_AS_DEFAULT, finishActivity: Boolean = false) {
+    if (!forceChooser && openAsType == OPEN_AS_DEFAULT && ViewerRouter.open(this, path)) {
+        if (finishActivity) {
+            finish()
+        }
+        return
+    }
+
     if (!forceChooser && path.endsWith(".apk", true)) {
         val uri = FileProvider.getUriForFile(
             this, "${BuildConfig.APPLICATION_ID}.provider", File(path)

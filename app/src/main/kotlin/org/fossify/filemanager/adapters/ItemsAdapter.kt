@@ -97,6 +97,7 @@ import org.fossify.filemanager.databinding.ItemEmptyBinding
 import org.fossify.filemanager.databinding.ItemFileDirListBinding
 import org.fossify.filemanager.databinding.ItemFileGridBinding
 import org.fossify.filemanager.databinding.ItemSectionBinding
+import org.fossify.filemanager.dialogs.BatchRenameDialog
 import org.fossify.filemanager.dialogs.CompressAsDialog
 import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.extensions.isPathOnRoot
@@ -133,6 +134,7 @@ class ItemsAdapter(
     private val isPickMultipleIntent: Boolean,
     private val swipeRefreshLayout: SwipeRefreshLayout?,
     canHaveIndividualViewType: Boolean = true,
+    private val onRemoveFromRecents: ((ListItem) -> Unit)? = null,
     itemClick: (Any) -> Unit,
 ) : MyRecyclerViewAdapter(activity, recyclerView, itemClick),
     RecyclerViewFastScroller.OnPopupTextUpdate {
@@ -314,7 +316,8 @@ class ItemsAdapter(
             activity = activity,
             itemName = item.name,
             onAction = { action -> runSheetAction(action, position) },
-            onDismissWithoutAction = { deselectKey(selectionKey) }
+            onDismissWithoutAction = { deselectKey(selectionKey) },
+            showRemoveFromRecents = onRemoveFromRecents != null
         ).show()
     }
 
@@ -339,6 +342,14 @@ class ItemsAdapter(
             FileActionsSheet.Action.DELETE -> {
                 // deleteFiles() reads the selection again when the confirmation is accepted
                 if (config.skipDeleteConfirmation) deleteFiles() else askConfirmDelete()
+                return
+            }
+
+            FileActionsSheet.Action.REMOVE_FROM_RECENTS -> {
+                val item = listItems.getOrNull(position)
+                if (item != null) {
+                    onRemoveFromRecents?.invoke(item)
+                }
                 return
             }
 
@@ -408,19 +419,12 @@ class ItemsAdapter(
                 }
             }
 
-            fileDirItems.any { it.isDirectory } -> RenameItemsDialog(activity, paths) {
+            else -> BatchRenameDialog(activity, paths) {
                 activity.runOnUiThread {
                     listener?.refreshFragment()
                     finishActMode()
                 }
-            }
-
-            else -> RenameDialog(activity, paths, false) {
-                activity.runOnUiThread {
-                    listener?.refreshFragment()
-                    finishActMode()
-                }
-            }
+            }.show()
         }
     }
 

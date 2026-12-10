@@ -85,7 +85,16 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
             return
         }
 
-        ItemsAdapter(activity as SimpleActivity, recents, this, binding.recentsList, isPickMultipleIntent, binding.recentsSwipeRefresh, false) {
+        ItemsAdapter(
+            activity = activity as SimpleActivity,
+            listItems = recents,
+            listener = this,
+            recyclerView = binding.recentsList,
+            isPickMultipleIntent = isPickMultipleIntent,
+            swipeRefreshLayout = binding.recentsSwipeRefresh,
+            canHaveIndividualViewType = false,
+            onRemoveFromRecents = { item -> removeFromRecents(item) }
+        ) {
             clickedPath((it as FileDirItem).path)
         }.apply {
             setupZoomListener(zoomListener)
@@ -188,6 +197,13 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
                         val name = cursor.getStringValue(FileColumns.DISPLAY_NAME) ?: path.getFilenameFromPath()
                         val size = cursor.getLongValue(FileColumns.SIZE)
                         val modified = cursor.getLongValue(FileColumns.DATE_MODIFIED) * 1000
+                        val clearedAt = context?.config?.recentsClearedAt ?: 0L
+                        if (clearedAt > 0 && modified <= clearedAt) {
+                            continue
+                        }
+                        if (context?.config?.isHiddenFromRecents(path, modified) == true) {
+                            continue
+                        }
                         val isHiddenFile = name.startsWith(".")
                         val shouldShow = showHidden || (!isHiddenFile && !path.isPathInHiddenFolder())
                         if (listItems.size >= RECENTS_LIMIT) {
@@ -209,6 +225,18 @@ class RecentsFragment(context: Context, attributeSet: AttributeSet) : MyViewPage
         activity?.runOnUiThread {
             callback(listItems)
         }
+    }
+
+    /** Hides one file from Recents until it is modified again. */
+    private fun removeFromRecents(item: ListItem) {
+        context?.config?.hideFromRecents(item.path, item.modified)
+        refreshFragment()
+    }
+
+    /** Empties Recents: only files changed after this moment show up again. */
+    fun clearRecents() {
+        context?.config?.clearRecents()
+        refreshFragment()
     }
 
     private fun isJunkFile(path: String, name: String): Boolean {

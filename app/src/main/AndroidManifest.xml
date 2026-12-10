@@ -130,6 +130,27 @@
         </activity>
 
         <activity
+            android:name=".viewers.PdfViewerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:process=":viewer" />
+
+        <activity
+            android:name=".viewers.ImageViewerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+
+        <activity
+            android:name=".viewers.VideoPlayerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+
+        <activity
+            android:name=".viewers.DocxViewerActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+
+        <activity
             android:name=".activities.SaveAsActivity"
             android:configChanges="orientation"
             android:exported="true"

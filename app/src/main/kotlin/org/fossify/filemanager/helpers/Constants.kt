@@ -22,6 +22,8 @@ const val FILE_LANDSCAPE_COLUMN_CNT = "file_landscape_column_cnt"
 const val DISPLAY_FILE_NAMES = "display_file_names"
 const val SHOW_TABS = "show_tabs"
 const val WAS_STORAGE_ANALYSIS_TAB_ADDED = "was_storage_analysis_tab_added"
+const val RECENTS_CLEARED_AT = "recents_cleared_at"
+const val RECENTS_HIDDEN_PATHS = "recents_hidden_paths"
 
 // open as
 const val OPEN_AS_DEFAULT = 0

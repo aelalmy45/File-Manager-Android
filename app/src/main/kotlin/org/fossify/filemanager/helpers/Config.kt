@@ -121,4 +121,28 @@ class Config(context: Context) : BaseConfig(context) {
     var wasStorageAnalysisTabAdded: Boolean
         get() = prefs.getBoolean(WAS_STORAGE_ANALYSIS_TAB_ADDED, false)
         set(wasStorageAnalysisTabAdded) = prefs.edit().putBoolean(WAS_STORAGE_ANALYSIS_TAB_ADDED, wasStorageAnalysisTabAdded).apply()
+
+    /** Files modified at or before this moment stay out of Recents until they are touched again. */
+    var recentsClearedAt: Long
+        get() = prefs.getLong(RECENTS_CLEARED_AT, 0L)
+        set(value) = prefs.edit().putLong(RECENTS_CLEARED_AT, value).apply()
+
+    /** One entry is stored per hidden file as "modifiedMillis|path", so a newer edit shows up again. */
+    fun hideFromRecents(path: String, modified: Long) {
+        val entries = HashSet(prefs.getStringSet(RECENTS_HIDDEN_PATHS, emptySet())!!)
+        entries.add("$modified|$path")
+        prefs.edit().putStringSet(RECENTS_HIDDEN_PATHS, entries).apply()
+    }
+
+    fun isHiddenFromRecents(path: String, modified: Long): Boolean {
+        val entries = prefs.getStringSet(RECENTS_HIDDEN_PATHS, emptySet()) ?: return false
+        return entries.contains("$modified|$path")
+    }
+
+    fun clearRecents() {
+        prefs.edit()
+            .putLong(RECENTS_CLEARED_AT, System.currentTimeMillis())
+            .remove(RECENTS_HIDDEN_PATHS)
+            .apply()
+    }
 }

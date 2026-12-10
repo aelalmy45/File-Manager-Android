@@ -31,8 +31,9 @@ class FileActionsSheet(
     private val itemName: String,
     private val onAction: (Action) -> Unit,
     private val onDismissWithoutAction: () -> Unit,
+    private val showRemoveFromRecents: Boolean = false,
 ) {
-    enum class Action { COPY, MOVE, SHARE, TERMUX, NEOVIM, RENAME, DELETE, MORE }
+    enum class Action { COPY, MOVE, SHARE, TERMUX, NEOVIM, RENAME, DELETE, REMOVE_FROM_RECENTS, MORE }
 
     companion object {
         private const val SHEET_FILL = 0xFF1A1F33.toInt()
@@ -131,6 +132,9 @@ class FileActionsSheet(
         )
 
         sheet.addView(textRow(activity.getString(R.string.sheet_rename), UiKit.TEXT, Action.RENAME))
+        if (showRemoveFromRecents) {
+            sheet.addView(textRow(activity.getString(R.string.remove_from_recents), UiKit.MUTED, Action.REMOVE_FROM_RECENTS))
+        }
         sheet.addView(textRow(activity.getString(R.string.sheet_delete), UiKit.RED, Action.DELETE))
 
         sheet.addView(UiKit.text(activity, activity.getString(R.string.sheet_more), 12.5f, UiKit.MUTED).apply {
