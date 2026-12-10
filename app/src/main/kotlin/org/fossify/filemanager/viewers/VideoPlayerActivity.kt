@@ -50,6 +50,10 @@ class VideoPlayerActivity : SimpleActivity() {
     private lateinit var footer: TextView
 
     private var smallButton: TextView? = null
+    private lateinit var headerBar: LinearLayout
+    private lateinit var bottomBar: LinearLayout
+    private var controlsVisible = true
+    private val hideControls = Runnable { setControlsVisible(false) }
 
     private val handler = Handler(Looper.getMainLooper())
     private var speedIndex = 2
@@ -124,6 +128,7 @@ class VideoPlayerActivity : SimpleActivity() {
             ViewerChrome.dp(this, 40), ViewerChrome.dp(this, 40)
         ))
 
+        headerBar = header
         root.addView(header, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP
         ))
@@ -139,9 +144,20 @@ class VideoPlayerActivity : SimpleActivity() {
             ViewerChrome.dp(this, 72), ViewerChrome.dp(this, 72), Gravity.CENTER
         ))
 
-        root.addView(buildBottomBar(), FrameLayout.LayoutParams(
+        bottomBar = buildBottomBar()
+        root.addView(bottomBar, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
         ))
+
+        // a tap on the picture brings the controls back, a second tap hides them again
+        root.setOnClickListener {
+            if (controlsVisible) {
+                setControlsVisible(false)
+            } else {
+                setControlsVisible(true)
+                scheduleHide()
+            }
+        }
 
         setContentView(root)
         window.statusBarColor = 0xFF000000.toInt()
@@ -269,6 +285,11 @@ class VideoPlayerActivity : SimpleActivity() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 updatePlayGlyph(isPlaying)
+                if (isPlaying) {
+                    scheduleHide()
+                } else {
+                    setControlsVisible(true)
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -302,12 +323,37 @@ class VideoPlayerActivity : SimpleActivity() {
         smallButton?.text = glyph
     }
 
+    /** Controls fade away a few seconds into playback and come back on a tap. */
+    private fun scheduleHide() {
+        handler.removeCallbacks(hideControls)
+        if (player?.isPlaying == true) {
+            handler.postDelayed(hideControls, 3000)
+        }
+    }
+
+    private fun setControlsVisible(visible: Boolean) {
+        controlsVisible = visible
+        handler.removeCallbacks(hideControls)
+        val alpha = if (visible) 1f else 0f
+        arrayOf<View>(headerBar, bottomBar).forEach { bar ->
+            bar.animate().alpha(alpha).setDuration(220).start()
+            bar.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+
+        // the big centre button only shows while paused or right after a tap
+        val showCentre = visible || player?.isPlaying != true
+        playButton.animate().alpha(if (showCentre) 1f else 0f).setDuration(220).start()
+        playButton.visibility = if (showCentre) View.VISIBLE else View.GONE
+    }
+
     private fun togglePlay() {
         val exoPlayer = player ?: return
         if (exoPlayer.isPlaying) {
             exoPlayer.pause()
+            setControlsVisible(true)
         } else {
             exoPlayer.play()
+            scheduleHide()
         }
     }
 

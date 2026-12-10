@@ -64,8 +64,31 @@ class PdfViewerActivity : SimpleActivity() {
             return
         }
 
-        buildScreen(File(path).name)
-        openDocument(path)
+        // a PDF that cannot be shown must never take the screen, or the app, down with it
+        try {
+            buildScreen(File(path).name)
+            openDocument(path)
+        } catch (e: Exception) {
+            showFailureScreen()
+        } catch (t: Throwable) {
+            showFailureScreen()
+        }
+    }
+
+    private fun showFailureScreen() {
+        try {
+            val root = FrameLayout(this).apply { setBackgroundColor(UiKit.BG_BOTTOM) }
+            val message = UiKit.text(this, getString(R.string.viewer_cannot_open), 14f, UiKit.TEXT).apply {
+                gravity = android.view.Gravity.CENTER
+                setOnClickListener { finish() }
+            }
+            root.addView(message, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            setContentView(root)
+        } catch (e: Exception) {
+            finish()
+        }
     }
 
     private fun buildScreen(fileName: String) {

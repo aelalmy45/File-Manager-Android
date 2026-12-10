@@ -1,6 +1,8 @@
 package org.fossify.filemanager
 
+import org.fossify.filemanager.helpers.PinBuffer
 import org.fossify.filemanager.helpers.VaultCrypto
+import org.fossify.filemanager.helpers.VaultState
 import org.fossify.filemanager.helpers.VaultStore
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -114,5 +116,82 @@ class VaultTest {
         assertTrue(store.extract(key, entry.id, out))
         assertArrayEquals(content, out.toByteArray())
         assertFalse(store.extract(key, "missing", ByteArrayOutputStream()))
+    }
+
+    private fun tap(keys: List<String>): PinBuffer {
+        val buffer = PinBuffer()
+        for (key in keys) {
+            buffer.append(key)
+        }
+        return buffer
+    }
+
+    @Test
+    fun `the pin tapped at setup opens the vault at unlock`() {
+        val (store, _) = newStore()
+        val setup = tap(listOf("1", "2", "3", "4"))
+        assertEquals("1234", setup.value())
+        store.create(setup.value().toCharArray())
+
+        val unlock = tap(listOf("1", "2", "3", "4"))
+        assertNotNull(store.unlock(unlock.value().toCharArray()))
+    }
+
+    @Test
+    fun `tapping the same keys in reverse does not open the vault`() {
+        val (store, _) = newStore()
+        store.create(tap(listOf("1", "2", "3", "4")).value().toCharArray())
+        val reversed = tap(listOf("4", "3", "2", "1"))
+        assertEquals("4321", reversed.value())
+        assertNull(store.unlock(reversed.value().toCharArray()))
+    }
+
+    @Test
+    fun `arabic indic taps and latin taps open the same vault`() {
+        val (store, _) = newStore()
+        val arabicSetup = tap(listOf("\u0661", "\u0662", "\u0663", "\u0664"))
+        assertEquals("1234", arabicSetup.value())
+        store.create(arabicSetup.value().toCharArray())
+
+        val latinUnlock = tap(listOf("1", "2", "3", "4"))
+        assertNotNull(store.unlock(latinUnlock.value().toCharArray()))
+        val arabicUnlock = tap(listOf("\u0661", "\u0662", "\u0663", "\u0664"))
+        assertNotNull(store.unlock(arabicUnlock.value().toCharArray()))
+    }
+
+    @Test
+    fun `the keypad labels follow the phone language`() {
+        assertEquals("\u0661\u0662\u0663\u0664", PinBuffer.localize("1234", arabic = true))
+        assertEquals("1234", PinBuffer.localize("1234", arabic = false))
+    }
+
+    @Test
+    fun `a fifth tap is ignored and backspace removes the last digit`() {
+        val buffer = tap(listOf("1", "2", "3", "4", "5"))
+        assertEquals("1234", buffer.value())
+        buffer.backspace()
+        assertEquals("123", buffer.value())
+        assertTrue(buffer.append("9"))
+        assertEquals("1239", buffer.value())
+    }
+
+    @Test
+    fun `a vault with no key file asks for setup`() {
+        val (store, _) = newStore()
+        assertEquals(VaultState.NEEDS_SETUP, store.state())
+    }
+
+    @Test
+    fun `an empty or half written key file asks for setup instead of a pin`() {
+        val (store, dir) = newStore()
+        val vaultDir = File(dir, "vault").apply { mkdirs() }
+        val keyFile = File(vaultDir, "vault.key")
+        keyFile.writeBytes(ByteArray(0))
+        assertEquals(VaultState.NEEDS_SETUP, store.state())
+        keyFile.writeBytes(ByteArray(20))
+        assertEquals(VaultState.NEEDS_SETUP, store.state())
+        assertNull(store.unlock("1234".toCharArray()))
+        store.create("1234".toCharArray())
+        assertEquals(VaultState.READY, store.state())
     }
 }

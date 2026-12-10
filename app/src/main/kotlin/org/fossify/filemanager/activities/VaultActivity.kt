@@ -20,6 +20,7 @@ import org.fossify.filemanager.extensions.config
 import org.fossify.filemanager.helpers.ThemeKit
 import org.fossify.filemanager.helpers.VaultBiometrics
 import org.fossify.filemanager.helpers.VaultCrypto
+import org.fossify.filemanager.helpers.PinBuffer
 import org.fossify.filemanager.helpers.VaultEntry
 import org.fossify.filemanager.helpers.VaultStore
 import org.fossify.filemanager.viewers.ViewerRouter
@@ -39,12 +40,14 @@ class VaultActivity : SimpleActivity() {
     private lateinit var store: VaultStore
     private lateinit var body: LinearLayout
     private var dataKey: SecretKey? = null
-    private var pinInput = StringBuilder()
+    private var pinInput = PinBuffer()
     private var firstPin = ""
     private var confirmingPin = false
     private var entries = listOf<VaultEntry>()
 
     private val bio by lazy { VaultBiometrics(this) }
+
+    private var pendingPaths: ArrayList<String>? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNullOrEmpty()) {
@@ -56,6 +59,7 @@ class VaultActivity : SimpleActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = VaultStore(File(filesDir, "vault"))
+        pendingPaths = intent.getStringArrayListExtra(EXTRA_IMPORT_PATHS)
         val scroll = ScrollView(this).apply { clipToPadding = false }
         body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -130,7 +134,7 @@ class VaultActivity : SimpleActivity() {
 
     private fun renderLocked() {
         clearBody()
-        pinInput = StringBuilder()
+        pinInput.clear()
         addHeader(getString(R.string.vault_title))
 
         val circle = ImageView(this).apply {
@@ -179,6 +183,7 @@ class VaultActivity : SimpleActivity() {
     }
 
     private var dotsRow: LinearLayout? = null
+    private var pinError: TextView? = null
 
     private fun addPinDots() {
         val row = LinearLayout(this).apply {
@@ -190,7 +195,7 @@ class VaultActivity : SimpleActivity() {
             val dot = View(this).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (pinInput.length > i) getProperPrimary() else Color.TRANSPARENT)
+                    setColor(if (pinInput.size > i) getProperPrimary() else Color.TRANSPARENT)
                     setStroke(dp(1), 0xFF3A4166.toInt())
                 }
             }
@@ -201,6 +206,12 @@ class VaultActivity : SimpleActivity() {
         }
         dotsRow = row
         body.addView(row)
+        pinError = UiKit.text(this, getString(R.string.vault_pin_wrong), 12.5f, UiKit.RED).apply {
+            gravity = Gravity.CENTER
+            visibility = View.INVISIBLE
+            setPadding(0, dp(4), 0, 0)
+        }
+        body.addView(pinError)
     }
 
     private fun addKeypad() {
@@ -274,36 +285,19 @@ class VaultActivity : SimpleActivity() {
         }
     }
 
-    private fun localizeDigits(digits: String): String {
-        if (Locale.getDefault().language != "ar") {
-            return digits
-        }
-
-        val western = "0123456789"
-        val arabic = "٠١٢٣٤٥٦٧٨٩"
-        val out = StringBuilder()
-        for (char in digits) {
-            val index = western.indexOf(char)
-            out.append(if (index >= 0) arabic[index] else char)
-        }
-        return out.toString()
-    }
+    private fun localizeDigits(digits: String): String = PinBuffer.localize(digits, PinBuffer.isArabic())
 
     private fun onDigit(digit: String) {
-        if (pinInput.length >= 4) {
-            return
-        }
-
-        pinInput.append(digit)
+        val complete = pinInput.append(digit)
         renderPinDotsOnly()
-        if (pinInput.length == 4) {
+        if (complete) {
             body.postDelayed({ onPinComplete() }, 90)
         }
     }
 
     private fun onBackspace() {
-        if (pinInput.isNotEmpty()) {
-            pinInput.deleteCharAt(pinInput.length - 1)
+        if (!pinInput.isEmpty()) {
+            pinInput.backspace()
             renderPinDotsOnly()
         }
     }
@@ -313,27 +307,44 @@ class VaultActivity : SimpleActivity() {
         val row = dotsRow ?: return
         for (i in 0 until row.childCount) {
             (row.getChildAt(i).background as? GradientDrawable)?.setColor(
-                if (pinInput.length > i) getProperPrimary() else Color.TRANSPARENT
+                if (pinInput.size > i) getProperPrimary() else Color.TRANSPARENT
             )
         }
     }
 
     private fun onPinComplete() {
-        val pin = pinInput.toString()
+        try {
+            completePin()
+        } catch (e: Exception) {
+            pinInput.clear()
+            showPinError()
+        }
+    }
+
+    private fun showPinError() {
+        pinError?.visibility = View.VISIBLE
+        dotsRow?.let { row ->
+            for (i in 0 until row.childCount) {
+                (row.getChildAt(i).background as? GradientDrawable)?.setColor(UiKit.RED)
+            }
+        }
+    }
+
+    private fun completePin() {
+        val pin = pinInput.value()
         if (confirmingPin) {
             if (pin == firstPin) {
                 val key = store.create(pin.toCharArray())
                 dataKey = key
                 confirmingPin = false
                 firstPin = ""
-                pinInput = StringBuilder()
+                pinInput.clear()
                 toast(R.string.vault_created)
-                renderOpen()
-                offerBiometricSetup()
+                openVault(key)
             } else {
                 confirmingPin = false
                 firstPin = ""
-                pinInput = StringBuilder()
+                pinInput.clear()
                 toast(R.string.vault_pin_mismatch)
                 renderSetup()
             }
@@ -342,7 +353,7 @@ class VaultActivity : SimpleActivity() {
 
         if (!store.isSetUp()) {
             firstPin = pin
-            pinInput = StringBuilder()
+            pinInput.clear()
             confirmingPin = true
             renderSetup()
             return
@@ -350,21 +361,27 @@ class VaultActivity : SimpleActivity() {
 
         val key = store.unlock(pin.toCharArray())
         if (key == null) {
-            pinInput = StringBuilder()
-            toast(R.string.vault_pin_wrong)
-            renderLocked()
+            pinInput.clear()
+            showPinError()
             return
         }
 
-        dataKey = key
-        pinInput = StringBuilder()
-        renderOpen()
-        offerBiometricSetup()
+        openVault(key)
     }
 
     // ---------------------------------------------------------------- open
 
     private fun renderOpen() {
+        try {
+            buildOpenScreen()
+        } catch (e: Exception) {
+            dataKey = null
+            toast(R.string.vault_open_failed)
+            renderLocked()
+        }
+    }
+
+    private fun buildOpenScreen() {
         val key = dataKey ?: return
         clearBody()
         entries = store.list(key)
@@ -385,7 +402,7 @@ class VaultActivity : SimpleActivity() {
         texts.addView(
             UiKit.text(
                 this,
-                getString(R.string.vault_files_count, localizeDigits(entries.size.toString())),
+                getString(R.string.vault_files_count, entries.size),
                 15f, UiKit.TEXT, true
             )
         )
@@ -733,6 +750,58 @@ class VaultActivity : SimpleActivity() {
         ) { }
     }
 
+    /** Shows the vault and, when the screen was opened from the file sheet, takes the files in. */
+    private fun openVault(key: SecretKey) {
+        dataKey = key
+        pinInput.clear()
+        renderOpen()
+        importPending(key)
+        offerBiometricSetup()
+    }
+
+    private fun importPending(key: SecretKey) {
+        val paths = pendingPaths ?: return
+        pendingPaths = null
+        var added = 0
+        var failed = 0
+        var leftBehind = 0
+        for (path in paths) {
+            val file = File(path)
+            if (!file.isFile) {
+                failed++
+                continue
+            }
+
+            val mime = try {
+                android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(file.extension.lowercase(Locale.US))
+                    ?: "application/octet-stream"
+            } catch (e: Exception) {
+                "application/octet-stream"
+            }
+            val entry = try {
+                file.inputStream().use { store.add(key, file.name, mime, it) }
+            } catch (e: Exception) {
+                null
+            }
+
+            if (entry == null) {
+                failed++
+                continue
+            }
+
+            added++
+            if (!file.delete()) {
+                leftBehind++
+            }
+        }
+
+        renderOpen()
+        if (added > 0) toast(getString(R.string.vault_added, added))
+        if (failed > 0) toast(getString(R.string.vault_add_failed, failed))
+        if (leftBehind > 0) toast(getString(R.string.vault_original_left, leftBehind))
+    }
+
     private fun unlockWithBiometrics() {
         bio.unlock(this) { dataKeyBytes ->
             if (dataKeyBytes == null) {
@@ -740,9 +809,7 @@ class VaultActivity : SimpleActivity() {
                 return@unlock
             }
 
-            dataKey = VaultCrypto.toKey(dataKeyBytes)
-            pinInput = StringBuilder()
-            renderOpen()
+            openVault(VaultCrypto.toKey(dataKeyBytes))
         }
     }
 
@@ -775,8 +842,9 @@ class VaultActivity : SimpleActivity() {
         }
     }
 
-    private companion object {
-        const val BACKSPACE = "back"
-        const val BIOMETRIC = "bio"
+    companion object {
+        const val EXTRA_IMPORT_PATHS = "import_paths"
+        private const val BACKSPACE = "back"
+        private const val BIOMETRIC = "bio"
     }
 }

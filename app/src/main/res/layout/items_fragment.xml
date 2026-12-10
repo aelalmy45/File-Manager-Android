@@ -85,6 +85,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:clipToPadding="false"
+                        android:paddingBottom="96dp"
                         android:layoutAnimation="@anim/layout_animation"
                         android:scrollbars="none"
                         app:layoutManager="org.fossify.commons.views.MyGridLayoutManager" />
@@ -99,6 +100,11 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_margin="@dimen/activity_margin"
+            android:layout_marginBottom="24dp"
+            app:backgroundTint="?attr/colorPrimary"
+            app:borderWidth="0dp"
+            app:elevation="6dp"
+            app:rippleColor="@android:color/transparent"
             android:src="@drawable/ic_plus_vector" />
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>

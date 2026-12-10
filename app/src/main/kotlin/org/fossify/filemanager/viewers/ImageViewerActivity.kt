@@ -88,6 +88,7 @@ class ImageViewerActivity : SimpleActivity() {
             layoutManager = LinearLayoutManager(this@ImageViewerActivity, RecyclerView.HORIZONTAL, false)
             itemAnimator = null
             setHasFixedSize(true)
+            setItemViewCacheSize(3)
         }
         PagerSnapHelper().attachToRecyclerView(imagesList)
         root.addView(imagesList, FrameLayout.LayoutParams(
@@ -321,8 +322,12 @@ class ImageViewerActivity : SimpleActivity() {
             Glide.with(this@ImageViewerActivity)
                 .asBitmap()
                 .load(file)
+                // a small fast copy lands first so the screen is never blank, then the full size one
+                .thumbnail(0.12f)
                 .format(DecodeFormat.PREFER_RGB_565)
                 .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                .priority(com.bumptech.glide.Priority.HIGH)
+                .dontAnimate()
                 .override(metrics.widthPixels, metrics.heightPixels)
                 .into(object : com.bumptech.glide.request.target.CustomTarget<Bitmap>() {
                     override fun onResourceReady(

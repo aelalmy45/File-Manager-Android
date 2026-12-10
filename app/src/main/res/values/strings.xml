@@ -218,4 +218,7 @@
     <string name="vault_biometric_disabled">Fingerprint unlock is off</string>
     <string name="vault_biometric_ask_title">Fingerprint unlock</string>
     <string name="vault_biometric_ask_body">Open the vault with your fingerprint as well as the PIN? The PIN stays and always works.</string>
+    <string name="calculating_size">Calculating...</string>
+    <string name="vault_add_action">Add to vault</string>
+    <string name="vault_add_folders_only">Folders cannot go into the vault, pick files instead</string>
 </resources>

@@ -202,4 +202,7 @@
     <string name="vault_biometric_disabled">فتح الخزنة بالبصمة اتقفل</string>
     <string name="vault_biometric_ask_title">فتح بالبصمة</string>
     <string name="vault_biometric_ask_body">تحب تفتح الخزنة بالبصمة كمان مع الرقم؟ الرقم هيفضل شغال دايماً.</string>
+    <string name="calculating_size">جاري الحساب...</string>
+    <string name="vault_add_action">أضف إلى الخزنة</string>
+    <string name="vault_add_folders_only">المجلدات مش بتتحفظ في الخزنة، اختار ملفات</string>
 </resources>

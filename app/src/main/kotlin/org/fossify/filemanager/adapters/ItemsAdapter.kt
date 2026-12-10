@@ -332,6 +332,38 @@ class ItemsAdapter(
         ).show()
     }
 
+    /** Sends the tapped file, or the whole selection, to the vault. It never encrypts without a yes. */
+    private fun addSelectionToVault(position: Int) {
+        val paths = ArrayList<String>()
+        val selected = getSelectedFileDirItems()
+        if (selected.size > 1) {
+            selected.filter { !it.isDirectory }.forEach { paths.add(it.path) }
+        } else {
+            listItems.getOrNull(position)?.let { if (!it.isDirectory) paths.add(it.path) }
+        }
+
+        if (paths.isEmpty()) {
+            activity.toast(R.string.vault_add_folders_only)
+            return
+        }
+
+        val message = activity.getString(R.string.vault_add_info) + "\n\n" +
+            activity.getString(R.string.vault_add_warning) + "\n" +
+            activity.getString(R.string.vault_add_uninstall)
+        org.fossify.commons.dialogs.ConfirmationDialog(
+            activity,
+            message,
+            R.string.vault_add_action,
+            R.string.yes,
+            R.string.no
+        ) {
+            val intent = android.content.Intent(activity, org.fossify.filemanager.activities.VaultActivity::class.java)
+            intent.putStringArrayListExtra(org.fossify.filemanager.activities.VaultActivity.EXTRA_IMPORT_PATHS, paths)
+            activity.startActivity(intent)
+            selectedKeys.toList().forEach { deselectKey(it) }
+        }
+    }
+
     private fun deselectKey(key: Int) {
         val position = getItemKeyPosition(key)
         if (position != -1) {
@@ -350,6 +382,7 @@ class ItemsAdapter(
             FileActionsSheet.Action.TERMUX -> openInTermux(false)
             FileActionsSheet.Action.NEOVIM -> openInTermux(true)
             FileActionsSheet.Action.RENAME -> displayRenameDialog()
+            FileActionsSheet.Action.VAULT -> addSelectionToVault(position)
             FileActionsSheet.Action.DELETE -> {
                 // deleteFiles() reads the selection again when the confirmation is accepted
                 if (config.skipDeleteConfirmation) deleteFiles() else askConfirmDelete()

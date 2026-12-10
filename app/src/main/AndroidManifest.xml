@@ -151,8 +151,7 @@
         <activity
             android:name=".viewers.PdfViewerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="false"
-            android:process=":viewer" />
+            android:exported="false" />
 
         <activity
             android:name=".viewers.ImageViewerActivity"

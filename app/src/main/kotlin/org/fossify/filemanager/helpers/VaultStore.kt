@@ -12,6 +12,9 @@ import javax.crypto.CipherOutputStream
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Whether a PIN has been set yet. */
+enum class VaultState { NEEDS_SETUP, READY }
+
 /** One file inside the vault, as the list screen needs it. */
 data class VaultEntry(
     val id: String,
@@ -32,7 +35,21 @@ class VaultStore(private val root: File) {
     private val keyFile = File(root, "vault.key")
     private val indexFile = File(root, "index.vlt")
 
-    fun isSetUp(): Boolean = keyFile.isFile && keyFile.length() > VaultCrypto.SALT_BYTES
+    /**
+     * Whether a PIN has really been set. A key file that is missing, empty or too short to hold a
+     * salt, an IV and a wrapped key means setup never finished, so the screen must ask for a PIN
+     * instead of asking for one it cannot possibly match.
+     */
+    fun state(): VaultState {
+        if (!keyFile.isFile) {
+            return VaultState.NEEDS_SETUP
+        }
+
+        val length = keyFile.length()
+        return if (length < MIN_KEY_FILE_BYTES) VaultState.NEEDS_SETUP else VaultState.READY
+    }
+
+    fun isSetUp(): Boolean = state() == VaultState.READY
 
     /** First run: makes a data key, wraps it with the PIN, and returns the data key. */
     fun create(pin: CharArray): SecretKey {
@@ -46,14 +63,22 @@ class VaultStore(private val root: File) {
         return VaultCrypto.toKey(dataKey)
     }
 
-    /** Returns the data key when the PIN is right, null when it is wrong. */
+    /** Returns the data key when the PIN is right, null when it is wrong or anything goes wrong. */
     fun unlock(pin: CharArray): SecretKey? {
-        val stored = readKeyFile() ?: return null
-        val salt = stored.copyOfRange(0, VaultCrypto.SALT_BYTES)
-        val wrapped = stored.copyOfRange(VaultCrypto.SALT_BYTES, stored.size)
-        val pinKey = VaultCrypto.derivePinKey(pin, salt)
-        val dataKey = VaultCrypto.unwrapDataKey(wrapped, pinKey) ?: return null
-        return VaultCrypto.toKey(dataKey)
+        return try {
+            val stored = readKeyFile() ?: return null
+            if (stored.size <= VaultCrypto.SALT_BYTES) {
+                return null
+            }
+
+            val salt = stored.copyOfRange(0, VaultCrypto.SALT_BYTES)
+            val wrapped = stored.copyOfRange(VaultCrypto.SALT_BYTES, stored.size)
+            val pinKey = VaultCrypto.derivePinKey(pin, salt)
+            val dataKey = VaultCrypto.unwrapDataKey(wrapped, pinKey) ?: return null
+            VaultCrypto.toKey(dataKey)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** Rewrites the key file so only the new PIN opens the vault. Files stay as they are. */
@@ -198,6 +223,11 @@ class VaultStore(private val root: File) {
         } catch (e: Exception) {
             false
         }
+    }
+
+    private companion object {
+        // salt + IV + a 32 byte key with its 16 byte tag
+        const val MIN_KEY_FILE_BYTES = 16L + 12L + 48L
     }
 
     private fun parseLine(line: String): VaultEntry? {
