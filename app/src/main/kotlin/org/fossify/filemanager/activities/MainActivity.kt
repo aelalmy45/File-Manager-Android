@@ -323,47 +323,9 @@ class MainActivity : SimpleActivity() {
         }
     }
 
-    /**
-     * Shows the last crash the app caught, with a way to send it on or to wipe it.
-     *
-     * The clear button has to actually delete the file: it used to be handed to a dialog that
-     * only wired the other button, so pressing it just closed the dialog and the log stayed.
-     */
+    /** Shows the last crash the app caught, with a way to send it on or to wipe it. */
     private fun showCrashLog() {
-        val log = org.fossify.filemanager.helpers.CrashLog.read(this)
-        if (log.isEmpty()) {
-            toast(R.string.crash_log_empty)
-            return
-        }
-
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val view = android.widget.TextView(this).apply {
-            text = log
-            setTextIsSelectable(true)
-            setPadding(pad, pad, pad, pad)
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
-        }
-        val scroll = android.widget.ScrollView(this).apply { addView(view) }
-
-        android.app.AlertDialog.Builder(this)
-            .setTitle(R.string.crash_log_title)
-            .setView(scroll)
-            .setPositiveButton(R.string.crash_log_share) { _, _ -> shareCrashLog(log) }
-            .setNegativeButton(R.string.crash_log_clear) { _, _ -> clearCrashLog() }
-            .show()
-    }
-
-    private fun shareCrashLog(log: String) {
-        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(android.content.Intent.EXTRA_TEXT, log)
-        }
-        startActivity(android.content.Intent.createChooser(intent, getString(R.string.crash_log_title)))
-    }
-
-    private fun clearCrashLog() {
-        org.fossify.filemanager.helpers.CrashLog.clear(this)
-        toast(R.string.crash_log_cleared)
+        org.fossify.filemanager.helpers.CrashLog.showDialog(this)
     }
 
     private fun updateMenuColors() {

@@ -223,7 +223,7 @@ class ScreenSmokeTest {
         log.write(activity, Thread.currentThread(), RuntimeException("a crash for the test"))
         assertTrue("the log was never written", log.read(activity).isNotEmpty())
 
-        activity.onOptionsItemSelected(org.robolectric.fakes.RoboMenuItem(R.id.crash_log))
+        log.showDialog(activity)
         val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
         assertTrue("the log screen never opened", dialog != null && dialog.isShowing)
 
