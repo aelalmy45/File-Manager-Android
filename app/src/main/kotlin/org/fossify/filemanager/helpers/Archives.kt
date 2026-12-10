@@ -25,6 +25,12 @@ interface ArchiveReader : Closeable {
 
     /** Unpacks everything under [destinationDir] and returns how many files were written. */
     fun extractTo(destinationDir: String): Int
+
+    /**
+     * Writes just the named entries, each to its own target file, in one pass over the archive.
+     * Used when the caller has already decided where every entry goes.
+     */
+    fun extractSelected(targets: Map<String, File>): Int
 }
 
 object Archives {
@@ -85,6 +91,25 @@ class ZipArchiveReader(private val file: File) : ArchiveReader {
         return written
     }
 
+    override fun extractSelected(targets: Map<String, File>): Int {
+        var written = 0
+        ZipFile(file).use { zip ->
+            targets.forEach { (entryName, target) ->
+                val entry = zip.getEntry(entryName) ?: return@forEach
+                if (entry.isDirectory) {
+                    return@forEach
+                }
+
+                target.parentFile?.mkdirs()
+                zip.getInputStream(entry).use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+                written++
+            }
+        }
+        return written
+    }
+
     override fun close() = Unit
 }
 
@@ -123,6 +148,23 @@ class RarArchiveReader(private val file: File) : ArchiveReader {
         return written
     }
 
+    override fun extractSelected(targets: Map<String, File>): Int {
+        var written = 0
+        Archive(file).use { archive ->
+            targets.forEach { (entryName, target) ->
+                val header = archive.fileHeaders.firstOrNull { it.fileNameString == entryName } ?: return@forEach
+                if (header.isDirectory) {
+                    return@forEach
+                }
+
+                target.parentFile?.mkdirs()
+                FileOutputStream(target).use { output -> archive.extractFile(header, output) }
+                written++
+            }
+        }
+        return written
+    }
+
     override fun close() = Unit
 }
 
@@ -149,6 +191,37 @@ class SevenZArchiveReader(private val file: File) : ArchiveReader {
                 val target = Archives.safeTarget(root, entry.name) ?: continue
                 if (entry.isDirectory) {
                     target.mkdirs()
+                    continue
+                }
+
+                target.parentFile?.mkdirs()
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = sevenZ.read(buffer)
+                        if (read <= 0) {
+                            break
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+                written++
+            }
+        }
+        return written
+    }
+
+    override fun extractSelected(targets: Map<String, File>): Int {
+        if (targets.isEmpty()) {
+            return 0
+        }
+
+        var written = 0
+        SevenZFile.builder().setFile(file).get().use { sevenZ ->
+            while (true) {
+                val entry = sevenZ.getNextEntry() ?: break
+                val target = targets[entry.name] ?: continue
+                if (entry.isDirectory) {
                     continue
                 }
 

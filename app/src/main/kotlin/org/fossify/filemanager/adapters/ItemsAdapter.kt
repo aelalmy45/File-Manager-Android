@@ -81,6 +81,7 @@ import org.fossify.commons.extensions.setupViewBackground
 import org.fossify.commons.extensions.showErrorToast
 import org.fossify.commons.extensions.toFileDirItem
 import org.fossify.commons.extensions.toast
+import org.fossify.commons.helpers.CONFLICT_KEEP_BOTH
 import org.fossify.commons.helpers.CONFLICT_OVERWRITE
 import org.fossify.commons.helpers.CONFLICT_SKIP
 import org.fossify.commons.helpers.VIEW_TYPE_LIST
@@ -107,7 +108,11 @@ import org.fossify.filemanager.extensions.setLastModified
 import org.fossify.filemanager.extensions.sharePaths
 import org.fossify.filemanager.extensions.toggleItemVisibility
 import org.fossify.filemanager.extensions.tryOpenPathIntent
+import org.fossify.filemanager.helpers.ArchiveEntry
+import org.fossify.filemanager.helpers.ArchiveReader
+import org.fossify.filemanager.helpers.Archives
 import org.fossify.filemanager.helpers.FolderSizes
+import org.fossify.filemanager.helpers.RenamePlan
 import org.fossify.filemanager.helpers.TermuxLauncher
 import org.fossify.filemanager.helpers.OPEN_AS_AUDIO
 import org.fossify.filemanager.helpers.OPEN_AS_IMAGE
@@ -192,7 +197,7 @@ class ItemsAdapter(
     override fun prepareActionMode(menu: Menu) {
         menu.apply {
             findItem(R.id.cab_decompress).isVisible =
-                getSelectedFileDirItems().map { it.path }.any { it.isZipFile() }
+                getSelectedFileDirItems().map { it.path }.any { Archives.isSupported(it) }
             findItem(R.id.cab_confirm_selection).isVisible = isPickMultipleIntent
             findItem(R.id.cab_copy_path).isVisible = isOneItemSelected()
             findItem(R.id.cab_open_with).isVisible = isOneFileSelected()
@@ -743,7 +748,7 @@ class ItemsAdapter(
             val paths = getSelectedFileDirItems()
                 .asSequence()
                 .map { it.path }
-                .filter { it.isZipFile() }
+                .filter { Archives.isSupported(it) }
                 .toList()
             ensureBackgroundThread {
                 tryDecompressingPaths(paths) { success ->
@@ -765,7 +770,12 @@ class ItemsAdapter(
         sourcePaths: List<String>,
         callback: (success: Boolean) -> Unit
     ) {
-        sourcePaths.forEach { path ->
+        val otherArchives = sourcePaths.filter { !it.endsWith(".zip", true) }
+        if (otherArchives.isNotEmpty()) {
+            tryDecompressingArchives(otherArchives, callback)
+        }
+
+        sourcePaths.filter { it.endsWith(".zip", true) }.forEach { path ->
             ZipInputStream(BufferedInputStream(activity.getFileInputStreamSync(path))).use { zipInputStream ->
                 try {
                     val fileDirItems = ArrayList<FileDirItem>()
@@ -888,6 +898,101 @@ class ItemsAdapter(
             if (fos != null) {
                 zipInputStream.copyTo(fos)
                 File(newPath).setLastModified(entry)
+            }
+        }
+    }
+
+    /**
+     * RAR and 7z go through the archive readers instead of the zip stream. They use the same
+     * conflict dialog as zip: overwrite, keep both or skip, decided per file.
+     */
+    private fun tryDecompressingArchives(paths: List<String>, callback: (success: Boolean) -> Unit) {
+        paths.forEach { path ->
+            val archive = File(path)
+            val reader = Archives.open(archive)
+            if (reader == null) {
+                activity.runOnUiThread { callback(false) }
+                return@forEach
+            }
+
+            try {
+                val entries = reader.entries()
+                if (entries.isEmpty()) {
+                    reader.close()
+                    activity.runOnUiThread { callback(false) }
+                    return@forEach
+                }
+
+                val destinationRoot = File(archive.parentFile, archive.name.substringBeforeLast('.'))
+                val fileDirItems = ArrayList<FileDirItem>()
+                entries.forEach { entry ->
+                    val target = Archives.safeTarget(destinationRoot, entry.name) ?: return@forEach
+                    fileDirItems.add(FileDirItem(target.absolutePath, entry.name, entry.isDirectory, 0, entry.size))
+                }
+
+                activity.runOnUiThread {
+                    activity.checkConflicts(fileDirItems, destinationRoot.absolutePath, 0, LinkedHashMap()) { resolutions ->
+                        ensureBackgroundThread {
+                            val success = extractArchiveEntries(reader, destinationRoot, entries, resolutions)
+                            activity.runOnUiThread { callback(success) }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                reader.close()
+                activity.showErrorToast(e)
+                activity.runOnUiThread { callback(false) }
+            }
+        }
+    }
+
+    private fun extractArchiveEntries(
+        reader: ArchiveReader,
+        destinationRoot: File,
+        entries: List<ArchiveEntry>,
+        resolutions: LinkedHashMap<String, Int>
+    ): Boolean {
+        return try {
+            val targets = LinkedHashMap<String, File>()
+            entries.forEach { entry ->
+                val target = Archives.safeTarget(destinationRoot, entry.name) ?: return@forEach
+                if (entry.isDirectory) {
+                    if (!target.exists()) {
+                        target.mkdirs()
+                    }
+                    return@forEach
+                }
+
+                when {
+                    !target.exists() -> targets[entry.name] = target
+                    getConflictResolution(resolutions, target.absolutePath) == CONFLICT_OVERWRITE -> {
+                        target.delete()
+                        targets[entry.name] = target
+                    }
+
+                    getConflictResolution(resolutions, target.absolutePath) == CONFLICT_KEEP_BOTH -> {
+                        val uniqueName = RenamePlan.uniqueName(target.name) { candidate ->
+                            File(target.parentFile, candidate).exists()
+                        }
+                        targets[entry.name] = File(target.parentFile, uniqueName)
+                    }
+
+                    else -> Unit
+                }
+            }
+
+            if (targets.isNotEmpty()) {
+                reader.extractSelected(targets)
+            }
+            true
+        } catch (e: Exception) {
+            activity.showErrorToast(e)
+            false
+        } finally {
+            try {
+                reader.close()
+            } catch (ignored: Exception) {
+                // already closed
             }
         }
     }
