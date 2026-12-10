@@ -26,7 +26,6 @@ import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.activities.UiKit
 import java.io.File
 import java.util.concurrent.Executors
-import kotlin.math.sqrt
 
 /**
  * Reads a PDF inside the app with Android's own PdfRenderer: one page per screen, pinch to
@@ -38,7 +37,7 @@ class PdfViewerActivity : SimpleActivity() {
         const val EXTRA_PATH = "extra_path"
 
         /** A page is never rendered bigger than this, roughly 7 MB as ARGB. */
-        private const val MAX_PAGE_PIXELS = 1_800_000
+        private const val MAX_PAGE_PIXELS = 1_800_000L
         private const val RENDER_WIDTH_FACTOR = 1.6f
         private const val CACHED_PAGES = 3
     }
@@ -277,16 +276,13 @@ class PdfViewerActivity : SimpleActivity() {
         return try {
             synchronized(pdfRenderer) {
                 pdfRenderer.openPage(index).use { page ->
-                    val screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(1)
-                    val targetWidth = (screenWidth * RENDER_WIDTH_FACTOR).toInt().coerceAtLeast(1)
-                    var width = targetWidth
-                    var height = (targetWidth.toFloat() / page.width * page.height).toInt().coerceAtLeast(1)
-                    val pixels = width.toLong() * height
-                    if (pixels > MAX_PAGE_PIXELS) {
-                        val shrink = sqrt(MAX_PAGE_PIXELS.toDouble() / pixels)
-                        width = (width * shrink).toInt().coerceAtLeast(1)
-                        height = (height * shrink).toInt().coerceAtLeast(1)
-                    }
+                    val (width, height) = PdfPageSizing.pageSize(
+                        pageWidth = page.width,
+                        pageHeight = page.height,
+                        screenWidth = resources.displayMetrics.widthPixels.coerceAtLeast(1),
+                        renderFactor = RENDER_WIDTH_FACTOR,
+                        maxPixels = MAX_PAGE_PIXELS
+                    )
 
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     bitmap.eraseColor(Color.WHITE)

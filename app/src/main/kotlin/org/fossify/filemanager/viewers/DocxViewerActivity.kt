@@ -14,6 +14,7 @@ import org.fossify.commons.extensions.getProperPrimaryColor
 import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.SimpleActivity
 import org.fossify.filemanager.activities.UiKit
+import org.fossify.filemanager.helpers.DocxText
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.util.zip.ZipFile
@@ -121,33 +122,7 @@ class DocxViewerActivity : SimpleActivity() {
             zip.getInputStream(entry).use { input ->
                 val parser = Xml.newPullParser()
                 parser.setInput(input, null)
-                val builder = StringBuilder()
-                var insideText = false
-                var event = parser.eventType
-                while (event != XmlPullParser.END_DOCUMENT) {
-                    when (event) {
-                        XmlPullParser.START_TAG -> when (parser.name) {
-                            "w:p" -> if (builder.isNotEmpty()) builder.append('\n')
-                            "w:tab" -> builder.append('\t')
-                            "w:br", "w:cr" -> builder.append('\n')
-                            "w:tc" -> if (builder.isNotEmpty()) builder.append('\t')
-                            "w:t" -> insideText = true
-                        }
-
-                        XmlPullParser.END_TAG -> if (parser.name == "w:t") {
-                            insideText = false
-                        }
-
-                        XmlPullParser.TEXT -> if (insideText) {
-                            builder.append(parser.text)
-                        }
-                    }
-                    event = parser.next()
-                }
-
-                return builder.toString()
-                    .replace(Regex("\n{3,}"), "\n\n")
-                    .trim()
+                return DocxText.read(parser)
             }
         }
     }

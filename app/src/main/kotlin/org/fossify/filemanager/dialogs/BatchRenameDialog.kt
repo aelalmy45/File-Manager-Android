@@ -20,6 +20,7 @@ import org.fossify.commons.extensions.renameFile
 import org.fossify.commons.extensions.toast
 import org.fossify.filemanager.R
 import org.fossify.filemanager.activities.UiKit
+import org.fossify.filemanager.helpers.RenamePlan
 import java.io.File
 
 /**
@@ -146,24 +147,18 @@ class BatchRenameDialog(
 
     private fun startNumber(): Int = startInput.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 1
 
-    private fun numberDigits(): Int {
-        val last = startNumber() + (paths.size - 1).coerceAtLeast(0)
-        return last.toString().length.coerceAtLeast(1)
-    }
-
     private fun newNameFor(originalPath: String, index: Int): String {
-        val originalName = File(originalPath).name
-        val isFolder = File(originalPath).isDirectory
-        val dot = if (isFolder) -1 else originalName.lastIndexOf('.')
-        val base = if (dot > 0) originalName.substring(0, dot) else originalName
-        val extension = if (dot > 0) originalName.substring(dot) else ""
-        val number = if (numberingCheck.isChecked) {
-            (startNumber() + index).toString().padStart(numberDigits(), '0')
-        } else {
-            ""
-        }
-        val newBase = prefixInput.text.toString() + base + number + suffixInput.text.toString()
-        return newBase.trim().ifEmpty { base } + extension
+        val file = File(originalPath)
+        return RenamePlan.newName(
+            originalName = file.name,
+            isDirectory = file.isDirectory,
+            prefix = prefixInput.text.toString(),
+            suffix = suffixInput.text.toString(),
+            numbering = numberingCheck.isChecked,
+            startNumber = startNumber(),
+            index = index,
+            digits = RenamePlan.digitsFor(paths.size, startNumber())
+        )
     }
 
     private fun updatePreview() {
@@ -221,16 +216,9 @@ class BatchRenameDialog(
     }
 
     private fun uniqueName(target: File): String {
-        val dot = target.name.lastIndexOf('.')
-        val base = if (dot > 0) target.name.substring(0, dot) else target.name
-        val extension = if (dot > 0) target.name.substring(dot) else ""
-        var counter = 2
-        var candidate: File
-        do {
-            candidate = File(target.parentFile, "$base ($counter)$extension")
-            counter++
-        } while (candidate.exists() && counter < 1000)
-        return candidate.absolutePath
+        val folder = target.parentFile
+        val name = RenamePlan.uniqueName(target.name) { candidate -> File(folder, candidate).exists() }
+        return File(folder, name).absolutePath
     }
 
     companion object {

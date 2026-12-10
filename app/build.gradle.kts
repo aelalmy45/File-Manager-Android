@@ -116,6 +116,10 @@ android {
 
     namespace = "org.fossify.filemanager"
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = true
@@ -149,5 +153,10 @@ dependencies {
     implementation(libs.zip4j)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.junrar)
+    implementation(libs.commons.compress)
+    implementation(libs.xz)
+    testImplementation(libs.junit)
+    testImplementation(libs.kxml2)
     detektPlugins(libs.compose.detekt)
 }
