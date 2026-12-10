@@ -198,6 +198,7 @@ class MainActivity : SimpleActivity() {
         binding.mainMenu.requireToolbar().menu.apply {
             findItem(R.id.sort).isVisible = currentFragment is ItemsFragment
             findItem(R.id.clear_recents).isVisible = currentFragment is RecentsFragment
+            findItem(R.id.customization).isVisible = true
             findItem(R.id.change_view_type).isVisible = currentFragment !is StorageFragment
 
             findItem(R.id.add_favorite).isVisible = currentFragment is ItemsFragment && !favorites.contains(currentFragment.currentPath)
@@ -254,6 +255,7 @@ class MainActivity : SimpleActivity() {
                     R.id.column_count -> changeColumnCount()
                     R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
                     R.id.clear_recents -> clearRecents()
+                    R.id.customization -> startActivity(Intent(this@MainActivity, CustomizationActivity::class.java))
                     R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
                     R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
                     R.id.recycle_bin -> startActivity(Intent(this@MainActivity, RecycleBinActivity::class.java))
