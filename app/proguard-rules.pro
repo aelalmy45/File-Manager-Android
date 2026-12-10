@@ -2,3 +2,7 @@
 -dontnote org.apache.http.**
 -keep class org.fossify.** { *; }
 -dontwarn org.fossify.**
+
+# zip4j (used by the archive readers) logs through slf4j, whose binder is optional here.
+-dontwarn org.slf4j.**
+-dontwarn org.apache.log4j.**
