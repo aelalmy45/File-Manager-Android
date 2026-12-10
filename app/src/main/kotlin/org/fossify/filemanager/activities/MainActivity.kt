@@ -263,7 +263,6 @@ class MainActivity : SimpleActivity() {
                     R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
                     R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
                     R.id.recycle_bin -> startActivity(Intent(this@MainActivity, RecycleBinActivity::class.java))
-                    R.id.termux_home -> openTermuxHome()
                     R.id.settings -> launchSettings()
                     R.id.about -> launchAbout()
                     else -> return@setOnMenuItemClickListener false
