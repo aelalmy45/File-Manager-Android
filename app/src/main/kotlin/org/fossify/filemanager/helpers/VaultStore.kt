@@ -22,7 +22,8 @@ data class VaultEntry(
     val size: Long,
     val mime: String,
     val addedAt: Long,
-    val iv: String
+    val iv: String,
+    val originalPath: String = ""
 )
 
 /**
@@ -104,7 +105,13 @@ class VaultStore(private val root: File) {
     }
 
     /** Encrypts a file into the vault. The caller deletes the original afterwards. */
-    fun add(key: SecretKey, name: String, mime: String, input: InputStream): VaultEntry? {
+    fun add(
+        key: SecretKey,
+        name: String,
+        mime: String,
+        input: InputStream,
+        originalPath: String = ""
+    ): VaultEntry? {
         root.mkdirs()
         val id = "v" + System.currentTimeMillis().toString(36) + Math.abs(name.hashCode()).toString(36)
         val target = File(root, "$id.vlt")
@@ -135,7 +142,8 @@ class VaultStore(private val root: File) {
             size = size,
             mime = mime,
             addedAt = System.currentTimeMillis(),
-            iv = Base64.getEncoder().encodeToString(iv)
+            iv = Base64.getEncoder().encodeToString(iv),
+            originalPath = originalPath
         )
         val entries = list(key) + entry
         writeIndex(key, entries)
@@ -215,7 +223,8 @@ class VaultStore(private val root: File) {
                     entry.size.toString(),
                     URLEncoder.encode(entry.mime, "UTF-8"),
                     entry.addedAt.toString(),
-                    entry.iv
+                    entry.iv,
+                    URLEncoder.encode(entry.originalPath, "UTF-8")
                 ).joinToString("\t")
             }
             indexFile.writeBytes(VaultCrypto.seal(text.toByteArray(), key))
@@ -243,7 +252,8 @@ class VaultStore(private val root: File) {
                 size = parts[2].toLong(),
                 mime = URLDecoder.decode(parts[3], "UTF-8"),
                 addedAt = parts[4].toLong(),
-                iv = parts[5]
+                iv = parts[5],
+                originalPath = if (parts.size > 6) URLDecoder.decode(parts[6], "UTF-8") else ""
             )
         } catch (e: Exception) {
             null

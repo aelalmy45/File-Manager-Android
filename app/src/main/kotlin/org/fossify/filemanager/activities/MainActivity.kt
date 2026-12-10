@@ -263,6 +263,7 @@ class MainActivity : SimpleActivity() {
                     R.id.storage_analyzer -> startActivity(Intent(this@MainActivity, StorageAnalyzerActivity::class.java))
                     R.id.duplicate_finder -> startActivity(Intent(this@MainActivity, DuplicatesActivity::class.java))
                     R.id.recycle_bin -> startActivity(Intent(this@MainActivity, RecycleBinActivity::class.java))
+                    R.id.crash_log -> showCrashLog()
                     R.id.settings -> launchSettings()
                     R.id.about -> launchAbout()
                     else -> return@setOnMenuItemClickListener false
@@ -319,6 +320,37 @@ class MainActivity : SimpleActivity() {
             dialogTitle = getString(R.string.termux_home)
         ) {
             openPath(internalStoragePath, true)
+        }
+    }
+
+    /** Shows the last crash the app caught, with a way to send it on. */
+    private fun showCrashLog() {
+        val log = org.fossify.filemanager.helpers.CrashLog.read(this)
+        if (log.isEmpty()) {
+            toast(R.string.crash_log_empty)
+            return
+        }
+
+        val view = android.widget.TextView(this).apply {
+            text = log
+            setTextIsSelectable(true)
+            val pad = (16 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(view) }
+        org.fossify.commons.dialogs.ConfirmationDialog(
+            this,
+            log.take(2000),
+            R.string.crash_log_title,
+            R.string.crash_log_share,
+            R.string.crash_log_clear
+        ) {
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(android.content.Intent.EXTRA_TEXT, log)
+            }
+            startActivity(android.content.Intent.createChooser(intent, getString(R.string.crash_log_title)))
         }
     }
 

@@ -17,6 +17,7 @@ junrar = "7.5.5"
 commonsCompress = "1.27.1"
 xz = "1.10"
 junit = "4.13.2"
+robolectric = "4.13"
 kxml2 = "2.3.0"
 rootshell = "bc7e5d398e"
 roottools = "965c154e20"
@@ -46,6 +47,7 @@ junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commonsCompress" }
 xz = { module = "org.tukaani:xz", version.ref = "xz" }
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 kxml2 = { module = "net.sf.kxml:kxml2", version.ref = "kxml2" }
 rootshell = { module = "com.github.naveensingh:RootShell", version.ref = "rootshell" }
 roottools = { module = "com.github.naveensingh:RootTools", version.ref = "roottools" }

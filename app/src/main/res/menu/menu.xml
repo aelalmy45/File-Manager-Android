@@ -92,6 +92,11 @@
         android:title="@string/recycle_bin"
         app:showAsAction="never" />
     <item
+        android:id="@+id/crash_log"
+        android:showAsAction="never"
+        android:title="@string/crash_log_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/settings"
         android:icon="@drawable/ic_settings_cog_vector"
         android:title="@string/settings"

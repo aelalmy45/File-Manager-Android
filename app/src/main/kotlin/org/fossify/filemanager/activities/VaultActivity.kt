@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -21,6 +22,7 @@ import org.fossify.filemanager.helpers.ThemeKit
 import org.fossify.filemanager.helpers.VaultBiometrics
 import org.fossify.filemanager.helpers.VaultCrypto
 import org.fossify.filemanager.helpers.PinBuffer
+import org.fossify.filemanager.helpers.RenamePlan
 import org.fossify.filemanager.helpers.VaultEntry
 import org.fossify.filemanager.helpers.VaultStore
 import org.fossify.filemanager.viewers.ViewerRouter
@@ -75,6 +77,11 @@ class VaultActivity : SimpleActivity() {
             !store.isSetUp() -> renderSetup()
             else -> renderLocked()
         }
+    }
+
+    override fun onDestroy() {
+        clearPreviewCache()
+        super.onDestroy()
     }
 
     private fun dp(value: Int) = UiKit.dp(this, value)
@@ -510,7 +517,7 @@ class VaultActivity : SimpleActivity() {
 
         row.setOnClickListener { openEntry(entry) }
         row.setOnLongClickListener {
-            confirmRemove(entry)
+            showEntryActions(entry)
             true
         }
         return row
@@ -538,23 +545,187 @@ class VaultActivity : SimpleActivity() {
 
     private fun openEntry(entry: VaultEntry) {
         val key = dataKey ?: return
-        val tempDir = File(cacheDir, "vault-preview").apply { mkdirs() }
-        val temp = File(tempDir, entry.name)
-        val ok = try {
-            temp.outputStream().use { store.extract(key, entry.id, it) }
-        } catch (e: Exception) {
-            false
-        }
-
-        if (!ok) {
+        val temp = decryptToTemp(key, entry)
+        if (temp == null) {
             toast(R.string.vault_open_failed)
             return
         }
 
-        if (!ViewerRouter.open(this, temp.absolutePath)) {
+        val opened = try {
+            ViewerRouter.open(this, temp.absolutePath)
+        } catch (e: Exception) {
+            false
+        }
+
+        if (!opened) {
             toast(R.string.vault_open_failed)
             temp.delete()
         }
+    }
+
+    /** Decrypts into the app's own cache so nothing appears in the gallery or the file manager. */
+    private fun decryptToTemp(key: SecretKey, entry: VaultEntry): File? {
+        return try {
+            val tempDir = File(cacheDir, PREVIEW_DIR).apply { mkdirs() }
+            val temp = File(tempDir, entry.name)
+            val ok = temp.outputStream().use { store.extract(key, entry.id, it) }
+            if (ok) temp else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun clearPreviewCache() {
+        try {
+            File(cacheDir, PREVIEW_DIR).listFiles()?.forEach { it.delete() }
+        } catch (e: Exception) {
+            // nothing to clean
+        }
+    }
+
+    // ---------------------------------------------------------------- vault file actions
+
+    private fun showEntryActions(entry: VaultEntry) {
+        val labels = arrayOf(
+            getString(R.string.vault_action_restore),
+            getString(R.string.vault_action_restore_to),
+            getString(R.string.vault_action_share),
+            getString(R.string.vault_action_info),
+            getString(R.string.vault_action_delete)
+        )
+        android.app.AlertDialog.Builder(this)
+            .setTitle(entry.name)
+            .setItems(labels) { dialog, which ->
+                dialog.dismiss()
+                when (which) {
+                    0 -> restoreToOriginal(entry)
+                    1 -> chooseRestoreFolder(entry)
+                    2 -> shareEntry(entry)
+                    3 -> showEntryInfo(entry)
+                    else -> confirmRemove(entry)
+                }
+            }
+            .show()
+    }
+
+    private fun restoreToOriginal(entry: VaultEntry) {
+        val key = dataKey ?: return
+        val original = entry.originalPath
+        val target = if (original.isNotEmpty() && !original.startsWith("content://")) {
+            File(original)
+        } else {
+            null
+        }
+
+        if (target == null) {
+            chooseRestoreFolder(entry)
+            return
+        }
+
+        restoreTo(key, entry, target.parentFile ?: File(Environment.getExternalStorageDirectory().absolutePath))
+    }
+
+    private fun chooseRestoreFolder(entry: VaultEntry) {
+        var browsing = File(Environment.getExternalStorageDirectory().absolutePath)
+
+        fun build() {
+            val children = browsing.listFiles()
+                ?.filter { it.isDirectory && !it.isHidden }
+                ?.sortedBy { it.name.lowercase(Locale.getDefault()) }
+                ?.take(50)
+                ?: emptyList()
+            val labels = ArrayList<String>()
+            labels.add(getString(R.string.vault_restore_here, browsing.absolutePath))
+            if (browsing.parentFile != null) {
+                labels.add("..  " + browsing.parentFile!!.name)
+            }
+            children.forEach { labels.add(it.name) }
+
+            android.app.AlertDialog.Builder(this)
+                .setTitle(browsing.absolutePath)
+                .setItems(labels.toTypedArray()) { dialog, which ->
+                    dialog.dismiss()
+                    val offset = if (browsing.parentFile != null) 2 else 1
+                    when {
+                        which == 0 -> restoreTo(dataKey, entry, browsing)
+                        which == 1 && browsing.parentFile != null -> {
+                            browsing = browsing.parentFile!!
+                            build()
+                        }
+                        else -> {
+                            val child = children.getOrNull(which - offset)
+                            if (child != null) {
+                                browsing = child
+                                build()
+                            }
+                        }
+                    }
+                }
+                .setNegativeButton(R.string.vault_cancel, null)
+                .show()
+        }
+
+        build()
+    }
+
+    private fun restoreTo(key: SecretKey?, entry: VaultEntry, folder: File) {
+        key ?: return
+        try {
+            folder.mkdirs()
+            var target = File(folder, entry.name)
+            if (target.exists()) {
+                val taken = folder.list()?.toSet() ?: emptySet()
+                target = File(folder, RenamePlan.uniqueName(entry.name) { taken.contains(it) })
+            }
+            val ok = target.outputStream().use { store.extract(key, entry.id, it) }
+            if (ok && store.remove(key, entry.id)) {
+                toast(getString(R.string.vault_restored, target.absolutePath))
+                renderOpen()
+            } else {
+                target.delete()
+                toast(R.string.vault_restore_failed)
+            }
+        } catch (e: Exception) {
+            toast(R.string.vault_restore_failed)
+        }
+    }
+
+    private fun shareEntry(entry: VaultEntry) {
+        val key = dataKey ?: return
+        val temp = decryptToTemp(key, entry) ?: return toast(R.string.vault_open_failed)
+        try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this,
+                "$packageName.provider",
+                temp
+            )
+            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = entry.mime.ifEmpty { "application/octet-stream" }
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(android.content.Intent.createChooser(intent, getString(R.string.vault_action_share)))
+        } catch (e: Exception) {
+            toast(R.string.vault_open_failed)
+        }
+    }
+
+    private fun showEntryInfo(entry: VaultEntry) {
+        val added = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            .format(java.util.Date(entry.addedAt))
+        val body = buildString {
+            append(getString(R.string.vault_info_size)).append(": ").append(UiKit.humanSize(entry.size)).append("\n")
+            append(getString(R.string.vault_info_added)).append(": ").append(added).append("\n")
+            append(getString(R.string.vault_info_type)).append(": ").append(entry.mime.ifEmpty { "-" })
+            if (entry.originalPath.isNotEmpty()) {
+                append("\n").append(getString(R.string.vault_info_origin)).append(": ").append(entry.originalPath)
+            }
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(entry.name)
+            .setMessage(body)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     private fun confirmRemove(entry: VaultEntry) {
@@ -685,7 +856,7 @@ class VaultActivity : SimpleActivity() {
             val mime = contentResolver.getType(uri) ?: "application/octet-stream"
             val entry = try {
                 contentResolver.openInputStream(uri)?.use { input ->
-                    store.add(key, name, mime, input)
+                    store.add(key, name, mime, input, originalPath = uri.toString())
                 }
             } catch (e: Exception) {
                 null
@@ -780,7 +951,7 @@ class VaultActivity : SimpleActivity() {
                 "application/octet-stream"
             }
             val entry = try {
-                file.inputStream().use { store.add(key, file.name, mime, it) }
+                file.inputStream().use { store.add(key, file.name, mime, it, originalPath = file.absolutePath) }
             } catch (e: Exception) {
                 null
             }
@@ -843,6 +1014,7 @@ class VaultActivity : SimpleActivity() {
     }
 
     companion object {
+        private const val PREVIEW_DIR = "vault-preview"
         const val EXTRA_IMPORT_PATHS = "import_paths"
         private const val BACKSPACE = "back"
         private const val BIOMETRIC = "bio"

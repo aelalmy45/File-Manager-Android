@@ -1,0 +1,92 @@
+package org.fossify.filemanager
+
+import android.os.Build
+import org.fossify.filemanager.activities.CustomizationActivity
+import org.fossify.filemanager.activities.DualPaneActivity
+import org.fossify.filemanager.activities.VaultActivity
+import org.fossify.filemanager.helpers.VaultStore
+import org.fossify.filemanager.viewers.PdfViewerActivity
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * Starts the screens that have been dying on the phone. The point is not what they draw: it is
+ * that building them does not throw and does not close them, which is exactly what the vault and
+ * the PDF viewer used to do.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Build.VERSION_CODES.P])
+class ScreenSmokeTest {
+    @Test
+    fun `the vault screen opens with no pin set`() {
+        val controller = Robolectric.buildActivity(VaultActivity::class.java).setup()
+        val activity = controller.get()
+        assertFalse("vault closed itself before a pin was set", activity.isFinishing)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun `the vault screen opens and stays open with a pin set`() {
+        val activity = Robolectric.buildActivity(VaultActivity::class.java).setup().get()
+        val store = VaultStore(File(activity.filesDir, "vault"))
+        store.create("1234".toCharArray())
+        assertTrue(store.isSetUp())
+
+        val reopened = Robolectric.buildActivity(VaultActivity::class.java).setup()
+        assertFalse("vault closed itself on the unlock screen", reopened.get().isFinishing)
+        reopened.pause().stop().destroy()
+    }
+
+    @Test
+    fun `the pdf viewer stays open on a real pdf file`() {
+        val pdf = File.createTempFile("sample", ".pdf")
+        pdf.writeBytes(minimalPdf())
+        val intent = android.content.Intent()
+        intent.putExtra(PdfViewerActivity.EXTRA_PATH, pdf.absolutePath)
+        val controller = Robolectric.buildActivity(PdfViewerActivity::class.java, intent).setup()
+        assertFalse("pdf viewer closed itself instead of showing the file", controller.get().isFinishing)
+        controller.pause().stop().destroy()
+        pdf.delete()
+    }
+
+    @Test
+    fun `the customization screen opens`() {
+        val controller = Robolectric.buildActivity(CustomizationActivity::class.java).setup()
+        assertFalse(controller.get().isFinishing)
+        controller.pause().stop().destroy()
+    }
+
+    @Test
+    fun `the dual pane screen opens`() {
+        val controller = Robolectric.buildActivity(DualPaneActivity::class.java).setup()
+        assertFalse(controller.get().isFinishing)
+        controller.pause().stop().destroy()
+    }
+
+    /** A tiny but real one page PDF, enough for the viewer to be handed a document. */
+    private fun minimalPdf(): ByteArray {
+        val objects = listOf(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R >>\nendobj\n",
+            "4 0 obj\n<< /Length 44 >>\nstream\nBT /F1 12 Tf 20 100 Td (Hello vault) Tj ET\nendstream\nendobj\n"
+        )
+        val body = StringBuilder("%PDF-1.4\n")
+        val offsets = ArrayList<Int>()
+        for (obj in objects) {
+            offsets.add(body.length)
+            body.append(obj)
+        }
+        val xrefStart = body.length
+        body.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+        offsets.forEach { body.append(String.format("%010d 00000 n \n", it)) }
+        body.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefStart\n%%EOF\n")
+        return body.toString().toByteArray(Charsets.ISO_8859_1)
+    }
+}

@@ -208,4 +208,20 @@
     <string name="dual_pane_selected">%d محدد</string>
     <string name="dual_pane_moved_count">اتنقل %1$d ملف لـ %2$s</string>
     <string name="dual_pane_choose_this">اختار المجلد ده: %s</string>
+    <string name="vault_action_restore">رجّعه لمكانه الأصلي</string>
+    <string name="vault_action_restore_to">رجّعه لمجلد أختاره</string>
+    <string name="vault_action_share">مشاركة</string>
+    <string name="vault_action_info">معلومات الملف</string>
+    <string name="vault_action_delete">امسحه من الخزنة</string>
+    <string name="vault_restore_here">رجّعه هنا: %s</string>
+    <string name="vault_restored">اترجّع في %s</string>
+    <string name="vault_restore_failed">مقدرناش نرجّع الملف ده</string>
+    <string name="vault_info_size">الحجم</string>
+    <string name="vault_info_added">اتضاف</string>
+    <string name="vault_info_type">النوع</string>
+    <string name="vault_info_origin">جاي من</string>
+    <string name="crash_log_title">سجل الأخطاء</string>
+    <string name="crash_log_share">مشاركة</string>
+    <string name="crash_log_clear">مسح</string>
+    <string name="crash_log_empty">مفيش أخطاء متسجلة</string>
 </resources>

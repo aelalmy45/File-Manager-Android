@@ -169,7 +169,7 @@ class DualPaneActivity : SimpleActivity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
-                setColor(ThemeKit.accent(this@DualPaneActivity, UiKit.VIOLET))
+                setColor(UiKit.VIOLET)
             }
             setPadding(dp(14), dp(8), dp(14), dp(8))
             visibility = View.GONE
@@ -219,7 +219,7 @@ class DualPaneActivity : SimpleActivity() {
                         dropPill.visibility = View.VISIBLE
                         view.background = GradientDrawable().apply {
                             cornerRadius = dp(18).toFloat()
-                            setStroke(dp(2), ThemeKit.accent(this@DualPaneActivity, UiKit.VIOLET))
+                            setStroke(dp(2), UiKit.VIOLET)
                         }
                         true
                     }
@@ -400,7 +400,10 @@ class DualPaneActivity : SimpleActivity() {
 
             inner class Row(val root: LinearLayout) : RecyclerView.ViewHolder(root) {
                 private val tile = ImageView(root.context)
-                private val name = UiKit.text(root.context, "", 13.5f, UiKit.TEXT)
+                private val name = UiKit.text(root.context, "", 13.5f, UiKit.TEXT).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                }
                 private val details = UiKit.text(root.context, "", 11f, UiKit.MUTED)
 
                 init {

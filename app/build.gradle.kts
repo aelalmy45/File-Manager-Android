@@ -118,6 +118,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {
@@ -157,6 +158,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.xz)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.kxml2)
     detektPlugins(libs.compose.detekt)
 }

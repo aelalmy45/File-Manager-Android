@@ -10,6 +10,7 @@ class App : FossifyApp() {
 
     override fun onCreate() {
         super.onCreate()
+        org.fossify.filemanager.helpers.CrashLog.install(this)
         Reprint.initialize(this)
         applyModernTheme()
     }

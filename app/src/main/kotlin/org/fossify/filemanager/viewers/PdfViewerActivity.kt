@@ -69,16 +69,23 @@ class PdfViewerActivity : SimpleActivity() {
             buildScreen(File(path).name)
             openDocument(path)
         } catch (e: Exception) {
-            showFailureScreen()
+            org.fossify.filemanager.helpers.CrashLog.record(this, "pdf screen", e)
+            showFailureScreen("${e.javaClass.simpleName}: ${e.message}")
         } catch (t: Throwable) {
-            showFailureScreen()
+            org.fossify.filemanager.helpers.CrashLog.record(this, "pdf screen", t)
+            showFailureScreen("${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
-    private fun showFailureScreen() {
+    private fun showFailureScreen(detail: String = "") {
         try {
             val root = FrameLayout(this).apply { setBackgroundColor(UiKit.BG_BOTTOM) }
-            val message = UiKit.text(this, getString(R.string.viewer_cannot_open), 14f, UiKit.TEXT).apply {
+            val body = if (detail.isEmpty()) {
+                getString(R.string.viewer_cannot_open)
+            } else {
+                getString(R.string.viewer_cannot_open) + "\n\n" + detail
+            }
+            val message = UiKit.text(this, body, 14f, UiKit.TEXT).apply {
                 gravity = android.view.Gravity.CENTER
                 setOnClickListener { finish() }
             }
@@ -269,9 +276,11 @@ class PdfViewerActivity : SimpleActivity() {
                     failure = getString(R.string.viewer_cannot_open)
                 }
             } catch (e: Exception) {
-                failure = getString(R.string.viewer_cannot_open)
+                org.fossify.filemanager.helpers.CrashLog.record(this, "pdf open", e)
+                failure = getString(R.string.viewer_cannot_open) + "\n\n" + e.javaClass.simpleName + ": " + e.message
             } catch (t: Throwable) {
-                failure = getString(R.string.viewer_cannot_open)
+                org.fossify.filemanager.helpers.CrashLog.record(this, "pdf open", t)
+                failure = getString(R.string.viewer_cannot_open) + "\n\n" + t.javaClass.simpleName + ": " + t.message
             }
 
             mainHandler.post {
