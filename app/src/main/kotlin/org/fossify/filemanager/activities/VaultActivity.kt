@@ -1,0 +1,702 @@
+package org.fossify.filemanager.activities
+
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import org.fossify.commons.extensions.toast
+import org.fossify.filemanager.R
+import org.fossify.filemanager.extensions.config
+import org.fossify.filemanager.helpers.ThemeKit
+import org.fossify.filemanager.helpers.VaultEntry
+import org.fossify.filemanager.helpers.VaultStore
+import org.fossify.filemanager.viewers.ViewerRouter
+import java.io.File
+import java.util.Locale
+import javax.crypto.SecretKey
+
+/**
+ * The vault from the approved mockups: a PIN pad when locked, the file list when open, and the
+ * warning sheet before any file is moved in.
+ *
+ * The files live encrypted in the app's private folder, so they leave their original place and no
+ * other app can read them. The PIN is the only key: nothing here can recover a forgotten PIN, and
+ * the warning says so before the first file goes in.
+ */
+class VaultActivity : SimpleActivity() {
+    private lateinit var store: VaultStore
+    private lateinit var body: LinearLayout
+    private var dataKey: SecretKey? = null
+    private var pinInput = StringBuilder()
+    private var firstPin = ""
+    private var confirmingPin = false
+    private var entries = listOf<VaultEntry>()
+
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNullOrEmpty()) {
+            return@registerForActivityResult
+        }
+        addFiles(uris)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = VaultStore(File(filesDir, "vault"))
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ThemeKit.background(config)
+            setPadding(dp(16), dp(10), dp(16), dp(24))
+        }
+        scroll.addView(body)
+        setContentView(scroll)
+        window.statusBarColor = getProperPrimary()
+        window.navigationBarColor = ThemeKit.backgroundBottom(config)
+
+        when {
+            !store.isSetUp() -> renderSetup()
+            else -> renderLocked()
+        }
+    }
+
+    private fun dp(value: Int) = UiKit.dp(this, value)
+
+    private fun getProperPrimary(): Int = ThemeKit.accent(this, UiKit.VIOLET)
+
+    private fun clearBody() {
+        body.removeAllViews()
+    }
+
+    // ---------------------------------------------------------------- header
+
+    private fun addHeader(title: String) {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(4), 0, dp(10))
+        }
+        val back = ImageView(this).apply {
+            setImageResource(R.drawable.ic_viewer_back)
+            setColorFilter(UiKit.TEXT)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setOnClickListener { finish() }
+        }
+        bar.addView(back, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val label = UiKit.text(this, title, 17f, UiKit.TEXT, true).apply {
+            gravity = Gravity.CENTER
+        }
+        bar.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(View(this), LinearLayout.LayoutParams(dp(42), dp(1)))
+        body.addView(bar)
+    }
+
+    // ---------------------------------------------------------------- setup
+
+    private fun renderSetup() {
+        clearBody()
+        addHeader(getString(R.string.vault_title))
+        val title = if (confirmingPin) R.string.vault_confirm_title else R.string.vault_setup_title
+        body.addView(
+            UiKit.text(this, getString(title), 20f, UiKit.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(18), 0, dp(6))
+            }
+        )
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_setup_subtitle), 13f, UiKit.MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(18), 0, dp(18), dp(4))
+            }
+        )
+        addPinDots()
+        addKeypad()
+    }
+
+    // ---------------------------------------------------------------- locked
+
+    private fun renderLocked() {
+        clearBody()
+        pinInput = StringBuilder()
+        addHeader(getString(R.string.vault_title))
+
+        val circle = ImageView(this).apply {
+            setImageResource(R.drawable.ic_vault_lock)
+            setColorFilter(UiKit.TEXT)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0x1A7C5CFF)
+                setStroke(dp(1), 0x667C5CFF)
+            }
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+        }
+        body.addView(circle, LinearLayout.LayoutParams(dp(110), dp(110)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(28)
+        })
+
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_locked_title), 20f, UiKit.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(18), 0, dp(8))
+            }
+        )
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_locked_subtitle), 13f, UiKit.MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(20), 0, dp(20), 0)
+            }
+        )
+        addPinDots()
+        addKeypad()
+
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_forgot_pin), 13f, UiKit.MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(16), 0, dp(8))
+                setOnClickListener { showNoRecoveryDialog() }
+            }
+        )
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_footer_pin), 11.5f, UiKit.MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(10), dp(20), 0)
+            }
+        )
+    }
+
+    private var dotsRow: LinearLayout? = null
+
+    private fun addPinDots() {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(6))
+        }
+        for (i in 0 until 4) {
+            val dot = View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (pinInput.length > i) getProperPrimary() else Color.TRANSPARENT)
+                    setStroke(dp(1), 0xFF3A4166.toInt())
+                }
+            }
+            row.addView(dot, LinearLayout.LayoutParams(dp(14), dp(14)).apply {
+                leftMargin = dp(7)
+                rightMargin = dp(7)
+            })
+        }
+        dotsRow = row
+        body.addView(row)
+    }
+
+    private fun addKeypad() {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(if (config.trueBlack) 0xFF0A0A0A.toInt() else UiKit.CARD)
+                cornerRadius = dp(ThemeKit.cardRadius(config).coerceAtLeast(16)).toFloat()
+                setStroke(dp(1), UiKit.CARD_BORDER)
+            }
+            setPadding(dp(8), dp(14), dp(8), dp(14))
+        }
+
+        val rows = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf(BACKSPACE, "0", "")
+        )
+        for (keys in rows) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (key in keys) {
+                row.addView(keypadKey(key), LinearLayout.LayoutParams(0, dp(64), 1f))
+            }
+            card.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+
+        body.addView(card, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(14) })
+    }
+
+    private fun keypadKey(key: String): View {
+        if (key.isEmpty()) {
+            return View(this)
+        }
+
+        if (key == BACKSPACE) {
+            return LinearLayout(this).apply {
+                gravity = Gravity.CENTER
+                addView(ImageView(this@VaultActivity).apply {
+                    setImageResource(R.drawable.ic_vault_backspace)
+                    setColorFilter(UiKit.MUTED)
+                }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                setOnClickListener { onBackspace() }
+            }
+        }
+
+        return TextView(this).apply {
+            text = localizeDigits(key)
+            gravity = Gravity.CENTER
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextColor(UiKit.TEXT)
+            isClickable = true
+            setOnClickListener { onDigit(key) }
+        }
+    }
+
+    private fun localizeDigits(digits: String): String {
+        if (Locale.getDefault().language != "ar") {
+            return digits
+        }
+
+        val western = "0123456789"
+        val arabic = "٠١٢٣٤٥٦٧٨٩"
+        val out = StringBuilder()
+        for (char in digits) {
+            val index = western.indexOf(char)
+            out.append(if (index >= 0) arabic[index] else char)
+        }
+        return out.toString()
+    }
+
+    private fun onDigit(digit: String) {
+        if (pinInput.length >= 4) {
+            return
+        }
+
+        pinInput.append(digit)
+        renderPinDotsOnly()
+        if (pinInput.length == 4) {
+            body.postDelayed({ onPinComplete() }, 90)
+        }
+    }
+
+    private fun onBackspace() {
+        if (pinInput.isNotEmpty()) {
+            pinInput.deleteCharAt(pinInput.length - 1)
+            renderPinDotsOnly()
+        }
+    }
+
+    /** Redraws the four dots in place so typing does not rebuild the whole keypad. */
+    private fun renderPinDotsOnly() {
+        val row = dotsRow ?: return
+        for (i in 0 until row.childCount) {
+            (row.getChildAt(i).background as? GradientDrawable)?.setColor(
+                if (pinInput.length > i) getProperPrimary() else Color.TRANSPARENT
+            )
+        }
+    }
+
+    private fun onPinComplete() {
+        val pin = pinInput.toString()
+        if (confirmingPin) {
+            if (pin == firstPin) {
+                val key = store.create(pin.toCharArray())
+                dataKey = key
+                confirmingPin = false
+                firstPin = ""
+                pinInput = StringBuilder()
+                toast(R.string.vault_created)
+                renderOpen()
+            } else {
+                confirmingPin = false
+                firstPin = ""
+                pinInput = StringBuilder()
+                toast(R.string.vault_pin_mismatch)
+                renderSetup()
+            }
+            return
+        }
+
+        if (!store.isSetUp()) {
+            firstPin = pin
+            pinInput = StringBuilder()
+            confirmingPin = true
+            renderSetup()
+            return
+        }
+
+        val key = store.unlock(pin.toCharArray())
+        if (key == null) {
+            pinInput = StringBuilder()
+            toast(R.string.vault_pin_wrong)
+            renderLocked()
+            return
+        }
+
+        dataKey = key
+        pinInput = StringBuilder()
+        renderOpen()
+    }
+
+    // ---------------------------------------------------------------- open
+
+    private fun renderOpen() {
+        val key = dataKey ?: return
+        clearBody()
+        entries = store.list(key)
+        addHeader(getString(R.string.vault_title))
+
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(if (config.trueBlack) 0xFF0A0A0A.toInt() else UiKit.CARD)
+                cornerRadius = dp(ThemeKit.cardRadius(config).coerceAtLeast(14)).toFloat()
+                setStroke(dp(1), UiKit.CARD_BORDER)
+            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+
+        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        texts.addView(
+            UiKit.text(
+                this,
+                getString(R.string.vault_files_count, localizeDigits(entries.size.toString())),
+                15f, UiKit.TEXT, true
+            )
+        )
+        texts.addView(
+            UiKit.text(
+                this,
+                "${UiKit.humanSize(store.totalSize(key))} · ${getString(R.string.vault_not_in_manager)}",
+                12f, UiKit.MUTED
+            )
+        )
+        summary.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val pill = UiKit.text(this, getString(R.string.vault_encrypted_badge), 11f, UiKit.TEAL).apply {
+            background = GradientDrawable().apply {
+                setColor(0x1A00D1B2)
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), UiKit.TEAL)
+            }
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        summary.addView(pill)
+        body.addView(summary, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
+
+        if (entries.isEmpty()) {
+            body.addView(
+                UiKit.text(this, getString(R.string.vault_empty), 13f, UiKit.MUTED).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(20), dp(40), dp(20), dp(20))
+                }
+            )
+        } else {
+            for (entry in entries) {
+                body.addView(entryRow(entry), LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+            }
+        }
+
+        body.addView(
+            UiKit.text(this, getString(R.string.vault_footer_moved), 11.5f, UiKit.MUTED).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(20), dp(20), dp(20), dp(10))
+            }
+        )
+
+        val add = UiKit.button(
+            this,
+            "+  " + getString(R.string.vault_add_files),
+            intArrayOf(UiKit.VIOLET, 0xFF6C4CF0.toInt())
+        )
+        add.setOnClickListener { showAddSheet() }
+        body.addView(add, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(10) })
+    }
+
+    private fun entryRow(entry: VaultEntry): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(10), dp(6), dp(10))
+            isClickable = true
+        }
+
+        val tile = ImageView(this).apply {
+            setImageResource(iconFor(entry.name))
+            setColorFilter(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(colorFor(entry.name))
+            }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+        row.addView(tile, LinearLayout.LayoutParams(dp(42), dp(42)))
+
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        texts.addView(UiKit.text(this, entry.name, 14f, UiKit.TEXT))
+        texts.addView(UiKit.text(this, UiKit.humanSize(entry.size), 11.5f, UiKit.MUTED))
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        row.setOnClickListener { openEntry(entry) }
+        row.setOnLongClickListener {
+            confirmRemove(entry)
+            true
+        }
+        return row
+    }
+
+    private fun iconFor(name: String): Int {
+        return when (extension(name)) {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic" -> R.drawable.ic_vault_image
+            "mp4", "mkv", "mov", "webm", "m4a", "mp3", "aac", "3gp" -> R.drawable.ic_vault_video
+            "zip", "rar", "7z", "tar", "gz" -> R.drawable.ic_vault_archive
+            else -> R.drawable.ic_vault_doc
+        }
+    }
+
+    private fun colorFor(name: String): Int {
+        return when (extension(name)) {
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic" -> UiKit.TEAL
+            "mp4", "mkv", "mov", "webm", "m4a", "mp3", "aac", "3gp" -> 0xFF5A8CFF.toInt()
+            "zip", "rar", "7z", "tar", "gz" -> UiKit.ORANGE
+            else -> UiKit.RED
+        }
+    }
+
+    private fun extension(name: String) = name.substringAfterLast('.', "").lowercase(Locale.US)
+
+    private fun openEntry(entry: VaultEntry) {
+        val key = dataKey ?: return
+        val tempDir = File(cacheDir, "vault-preview").apply { mkdirs() }
+        val temp = File(tempDir, entry.name)
+        val ok = try {
+            temp.outputStream().use { store.extract(key, entry.id, it) }
+        } catch (e: Exception) {
+            false
+        }
+
+        if (!ok) {
+            toast(R.string.vault_open_failed)
+            return
+        }
+
+        if (!ViewerRouter.open(this, temp.absolutePath)) {
+            toast(R.string.vault_open_failed)
+            temp.delete()
+        }
+    }
+
+    private fun confirmRemove(entry: VaultEntry) {
+        val key = dataKey ?: return
+        org.fossify.commons.dialogs.ConfirmationDialog(
+            this,
+            getString(R.string.vault_delete_message, entry.name),
+            R.string.vault_delete_title,
+            R.string.yes,
+            R.string.no
+        ) {
+            if (store.remove(key, entry.id)) {
+                toast(R.string.vault_deleted)
+                renderOpen()
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- add files
+
+    private fun showAddSheet() {
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(if (config.trueBlack) 0xFF0A0A0A.toInt() else 0xFF12152A.toInt())
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), UiKit.CARD_BORDER)
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(16))
+        }
+
+        val dialog = android.app.Dialog(this).apply {
+            requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        }
+
+        val grabber = View(this).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(3).toFloat()
+                setColor(0xFF3A4166.toInt())
+            }
+        }
+        sheet.addView(grabber, LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(10)
+        })
+
+        sheet.addView(
+            UiKit.text(this, getString(R.string.vault_add_sheet_title), 18f, UiKit.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(12))
+            }
+        )
+
+        sheet.addView(noteBox(R.drawable.ic_vault_plus, UiKit.TEAL, R.string.vault_add_info))
+        sheet.addView(noteBox(R.drawable.ic_vault_warning, UiKit.ORANGE, R.string.vault_add_warning))
+        sheet.addView(noteBox(R.drawable.ic_vault_warning, UiKit.ORANGE, R.string.vault_add_uninstall))
+
+        val choose = UiKit.button(
+            this,
+            "+  " + getString(R.string.vault_choose_files),
+            intArrayOf(UiKit.VIOLET, 0xFF6C4CF0.toInt())
+        )
+        choose.setOnClickListener {
+            dialog.dismiss()
+            picker.launch(arrayOf("*/*"))
+        }
+        sheet.addView(choose, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(14) })
+
+        val cancel = UiKit.text(this, getString(R.string.vault_cancel), 14f, UiKit.MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(10))
+            isClickable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        sheet.addView(cancel)
+
+        dialog.setContentView(sheet)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        dialog.window?.setGravity(Gravity.BOTTOM)
+        dialog.show()
+        dialog.window?.setLayout(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun noteBox(icon: Int, tint: Int, textRes: Int): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor((tint and 0x00FFFFFF) or 0x14000000)
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), tint)
+            }
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        box.addView(ImageView(this).apply {
+            setImageResource(icon)
+            setColorFilter(tint)
+        }, LinearLayout.LayoutParams(dp(22), dp(22)))
+        box.addView(
+            UiKit.text(this, getString(textRes), 12.5f, UiKit.TEXT).apply {
+                setPadding(dp(10), 0, 0, 0)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        return box.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+    }
+
+    private fun addFiles(uris: List<Uri>) {
+        val key = dataKey ?: return
+        var added = 0
+        var failed = 0
+        var leftBehind = 0
+        for (uri in uris) {
+            val name = displayName(uri) ?: continue
+            val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+            val entry = try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    store.add(key, name, mime, input)
+                }
+            } catch (e: Exception) {
+                null
+            }
+
+            if (entry == null) {
+                failed++
+                continue
+            }
+
+            added++
+            if (!deleteOriginal(uri)) {
+                leftBehind++
+            }
+        }
+
+        renderOpen()
+        if (added > 0) {
+            toast(getString(R.string.vault_added, added))
+        }
+        if (failed > 0) {
+            toast(getString(R.string.vault_add_failed, failed))
+        }
+        if (leftBehind > 0) {
+            toast(getString(R.string.vault_original_left, leftBehind))
+        }
+    }
+
+    private fun displayName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Removes the original after it has been encrypted. When the source app does not allow it, the
+     * file stays where it was and the user is told, rather than being told it moved when it did not.
+     */
+    private fun deleteOriginal(uri: Uri): Boolean {
+        return try {
+            DocumentsContract.deleteDocument(contentResolver, uri)
+        } catch (e: Exception) {
+            try {
+                contentResolver.delete(uri, null, null) > 0
+            } catch (e2: Exception) {
+                false
+            }
+        }
+    }
+
+    private fun showNoRecoveryDialog() {
+        org.fossify.commons.dialogs.ConfirmationDialog(
+            this,
+            getString(R.string.vault_no_recovery_body),
+            R.string.vault_no_recovery_title,
+            R.string.ok
+        ) { }
+    }
+
+    private companion object {
+        const val BACKSPACE = "back"
+    }
+}

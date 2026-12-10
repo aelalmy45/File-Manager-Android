@@ -67,6 +67,11 @@
         android:title="@string/column_count"
         app:showAsAction="never" />
     <item
+        android:id="@+id/vault"
+        android:showAsAction="never"
+        android:title="@string/vault_title"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/customization"
         android:showAsAction="never"
         android:title="@string/customization"
